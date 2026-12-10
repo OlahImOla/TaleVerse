@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TaleVerse</title>
+<meta name="claude:search" content="TaleVerse is a starfield landing page with a large dotted constellation title in the middle. Small constellation icons glow when hovered and act as links to stories, such as a bear head labelled Yan Gone Wrong. Looks like a night sky with twinkling stars.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg: #02030a;
+    --star: #dfe9ff;
+    --glow: #9cc3ff;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100%; background: var(--bg); color: var(--star); overflow: hidden; font-family: Georgia, "Times New Roman", serif; }
+  canvas#sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .const {
+    position: absolute; display: block; color: var(--star); text-decoration: none;
+    outline: none; -webkit-tap-highlight-color: transparent;
+  }
+  .const svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .const .dots { fill: none; stroke: var(--star); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0.1 8;
+    opacity: .75; transition: stroke .35s, stroke-width .35s, opacity .35s, filter .35s; }
+  .const .node { fill: var(--star); opacity: .9; transition: r .35s, opacity .35s; }
+  .const:hover .dots, .const:focus-visible .dots {
+    stroke: #fff; stroke-width: 6; opacity: 1;
+    filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px var(--glow)) drop-shadow(0 0 26px var(--glow));
+  }
+  .const:hover .node, .const:focus-visible .node { opacity: 1; filter: drop-shadow(0 0 8px #fff); }
+  .label {
+    position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px);
+    white-space: nowrap; font-size: clamp(14px, 1.5vw, 20px); letter-spacing: .12em;
+    color: #fff; text-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow);
+    opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none;
+  }
+  .const:hover .label, .const:focus-visible .label { opacity: 1; transform: translate(-50%, 0); }
+  #bear   { top: 6vh; right: 6vw; width: clamp(150px, 22vw, 310px); }
+  #moon   { left: 7vw; bottom: 14vh; width: clamp(100px, 13vw, 180px); }
+  #planet { right: 14vw; bottom: 12vh; width: clamp(120px, 16vw, 230px); }
+  @media (max-width: 600px) {
+    #bear { top: 5vh; right: 6vw; }
+    #moon { left: 6vw; bottom: 8vh; }
+    #planet { right: 6vw; bottom: 10vh; }
+  }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #tale{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+    background:#0b1022cc;border:1px solid #27345f;border-radius:999px;padding:6px 16px 6px 6px;color:var(--star);font:inherit;cursor:pointer;backdrop-filter:blur(6px);transition:box-shadow .3s,border-color .3s}
+  #tale:hover{border-color:var(--glow);box-shadow:0 0 22px #9cc3ff77}
+  #tale img{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 25%}
+  #card{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,90vw);background:#0b1022ee;border:1px solid #27345f;border-radius:16px;padding:16px;
+    text-align:center;line-height:1.5;display:none;box-shadow:0 0 40px #4a6bd455;z-index:5}
+  #card.open{display:block}#card img{width:110px;border-radius:12px;margin-bottom:8px}#card p{margin:6px 0;color:#b9c8ee}
+</style>
+</head>
+<body>
+<h1>TaleVerse</h1>
+<canvas id="sky"></canvas>
+<script src="stories.js"></script>
+
+<a class="const" id="bear" href="reader.html?story=yan-gone-wrong" aria-label="Yan Gone Wrong.">
+  <svg viewBox="0 0 300 260" aria-hidden="true">
+    <path class="dots" d="M75 82 C40 110 30 150 50 190 C80 235 220 235 250 190 C270 150 260 110 225 82 C190 64 110 64 75 82 Z"/>
+    <circle class="dots" cx="82" cy="58" r="22"/>
+    <circle class="dots" cx="218" cy="58" r="22"/>
+    <ellipse class="dots" cx="150" cy="158" rx="40" ry="34"/>
+    <ellipse class="dots" cx="150" cy="146" rx="15" ry="8"/>
+    <circle class="node" cx="82" cy="36" r="4"/><circle class="node" cx="218" cy="36" r="4"/>
+    <circle class="node" cx="32" cy="150" r="3.5"/><circle class="node" cx="268" cy="150" r="3.5"/>
+    <circle class="node" cx="150" cy="224" r="4"/><circle class="node" cx="62" cy="206" r="3"/><circle class="node" cx="238" cy="206" r="3"/>
+  </svg>
+  <span class="label">Yan Gone Wrong.</span>
+</a>
+
+<a class="const" id="moon" href="reader.html?story=so-secretive" aria-label="So Secretive">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <path class="dots" d="M120 20 A80 80 0 1 0 120 180 A62 62 0 1 1 120 20 Z"/>
+    <circle class="node" cx="120" cy="20" r="4"/><circle class="node" cx="120" cy="180" r="4"/><circle class="node" cx="52" cy="100" r="3"/>
+  </svg>
+  <span class="label">So Secretive</span>
+</a>
+
+<a class="const" id="planet" href="#" aria-label="Mansion Lore">
+  <svg viewBox="0 0 240 200" aria-hidden="true">
+    <circle class="dots" cx="120" cy="100" r="45"/>
+    <ellipse class="dots" cx="120" cy="100" rx="100" ry="22" transform="rotate(-20 120 100)"/>
+    <circle class="node" cx="26" cy="132" r="4"/><circle class="node" cx="214" cy="68" r="4"/><circle class="node" cx="120" cy="55" r="3"/>
+  </svg>
+  <span class="label">Mansion Lore</span>
+</a>
+
+<button id="tale" aria-expanded="false"><img src="img/tale.jpg" alt=""><span>Tale</span></button>
+<div id="card" role="dialog" aria-label="About Tale"><img src="img/tale.jpg" alt="Tale"><h3 style="margin:4px 0">Tale</h3>
+<p>Keeper of the TaleVerse, where every story I write is a star in the same sky.</p></div>
+<script>
+const tb=document.getElementById("tale"),cd=document.getElementById("card");
+tb.onclick=()=>{const o=cd.classList.toggle("open");tb.setAttribute("aria-expanded",o)};
+document.getElementById("planet").href = TALEVERSE.wiki;
+
+// ---- Starfield + dotted constellation title ----
+const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
+let W, H, dpr, bg = [], title = [], mouse = { x: -999, y: -999 };
+const M = 140; // extra star margin so parallax never shows an edge
+const tgt = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
+const icons = [...document.querySelectorAll('.const')].map((el, i) => ({ el, depth: [.8, .65, .75][i] || .7 }));
+
+function build() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  bg = [];
+  const n = Math.floor((W + 2 * M) * (H + 2 * M) / 2200);
+  for (let i = 0; i < n; i++) {
+    const dp = .08 + Math.random() * .42; // far stars move little, near stars move more
+    bg.push({ x: -M + Math.random() * (W + 2 * M), y: -M + Math.random() * (H + 2 * M), d: dp,
+      r: Math.random() < .04 ? 1.8 : (.3 + dp * 1.4) * Math.random() + .3,
+      p: Math.random() * 6.28, s: .5 + Math.random() * 1.5 });
+  }
+
+  // title: render text, keep outline pixels, thin out into evenly spaced dots
+  const fs = Math.min(W * 0.17, 230);
+  const tw = Math.ceil(Math.min(W * .94, fs * 5.4)), th = Math.ceil(fs * 1.4);
+  const off = document.createElement("canvas"); off.width = tw; off.height = th;
+  const o = off.getContext("2d");
+  o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "middle";
+  o.font = "bold " + fs + 'px Georgia, "Times New Roman", serif';
+  while (o.measureText("TaleVerse").width > tw * .98) { fs * .95; o.font = "bold " + (parseInt(o.font.match(/\d+/)) - 4) + 'px Georgia, serif'; }
+  o.fillText("TaleVerse", tw / 2, th / 2);
+  const d = o.getImageData(0, 0, tw, th).data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < tw && y < th && d[(y * tw + x) * 4 + 3] > 128;
+  const edge = [];
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+    if (on(x, y) && (!on(x - 2, y) || !on(x + 2, y) || !on(x, y - 2) || !on(x, y + 2))) edge.push([x, y]);
+  }
+  // shuffle for organic spacing, then greedy pick with min distance
+  for (let i = edge.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [edge[i], edge[j]] = [edge[j], edge[i]]; }
+  const gap = Math.max(5, fs / 28), cell = gap, grid = new Map();
+  title = [];
+  const ox = (W - tw) / 2, oy = (H - th) / 2;
+  for (const [x, y] of edge) {
+    const gx = x / cell | 0, gy = y / cell | 0; let ok = true;
+    for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) {
+      const arr = grid.get((gx + a) + "," + (gy + b));
+      if (arr) for (const q of arr) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < gap * gap) { ok = false; break; }
+    }
+    if (!ok) continue;
+    const k = gx + "," + gy; (grid.get(k) || grid.set(k, []).get(k)).push([x, y]);
+    title.push({ x: x + ox, y: y + oy, r: Math.random() < .08 ? 2.6 : 1.5, p: Math.random() * 6.28 });
+  }
+}
+
+function dot(x, y, r, a, glow) {
+  if (glow > 0) {
+    ctx.fillStyle = "rgba(156,195,255," + (.18 * glow * a) + ")";
+    ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, 6.283); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(235,242,255," + a + ")";
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+}
+
+function frame(t) {
+  t /= 1000;
+  ctx.clearRect(0, 0, W, H);
+  // ease toward the mouse; at a screen corner the scene shifts fully toward that corner
+  cur.x += (tgt.x - cur.x) * .07; cur.y += (tgt.y - cur.y) * .07;
+  const max = Math.min(90, W * .06);
+  for (const s of bg) dot(s.x + cur.x * max * s.d, s.y + cur.y * max * s.d, s.r, .45 + .45 * Math.sin(t * s.s + s.p), s.r > 1.5 ? 1 : 0);
+  const tx = cur.x * max * .55, ty = cur.y * max * .55;
+  for (const s of title) {
+    const x = s.x + tx, y = s.y + ty;
+    const dist = Math.hypot(x - mouse.x, y - mouse.y);
+    const near = Math.max(0, 1 - dist / 140);
+    const a = Math.min(1, .75 + .2 * Math.sin(t * 1.4 + s.p) + near * .3);
+    dot(x, y, s.r * (1 + near * .5), a, .6 + near * 1.6);
+  }
+  for (const i of icons) i.el.style.transform = 'translate(' + (cur.x * max * i.depth).toFixed(2) + 'px,' + (cur.y * max * i.depth).toFixed(2) + 'px)';
+  requestAnimationFrame(frame);
+}
+
+addEventListener("pointermove", e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  tgt.x = Math.max(-1, Math.min(1, e.clientX / W * 2 - 1));
+  tgt.y = Math.max(-1, Math.min(1, e.clientY / H * 2 - 1));
+});
+document.addEventListener("mouseleave", () => { mouse.x = mouse.y = -999; tgt.x = tgt.y = 0; });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 150); });
+build(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
