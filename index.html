@@ -103,7 +103,7 @@
 <script>
 const tb=document.getElementById("tale"),cd=document.getElementById("card");
 tb.onclick=()=>{const o=cd.classList.toggle("open");tb.setAttribute("aria-expanded",o)};
-document.querySelectorAll(".const").forEach(el => el.addEventListener("click", e => e.preventDefault()));
+// Constellation anchors navigate to their matching story readers.
 
 // ---- Starfield + dotted constellation title ----
 const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
