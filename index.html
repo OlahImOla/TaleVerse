@@ -77,17 +77,22 @@
 
 <a class="const" id="moon" href="reader.html?story=so-secretive" aria-label="So Secretive">
   <svg viewBox="0 0 200 200" aria-hidden="true">
-    <path class="dots" d="M120 20 A80 80 0 1 0 120 180 A62 62 0 1 1 120 20 Z"/>
-    <circle class="node" cx="120" cy="20" r="4"/><circle class="node" cx="120" cy="180" r="4"/><circle class="node" cx="52" cy="100" r="3"/>
+    <path class="dots" d="M54 72 Q54 34 100 30 Q146 34 146 78 L146 112 Q144 164 100 174 Q56 164 54 112 Z"/>
+    <path class="dots" d="M78 91 Q87 82 96 91 M106 91 Q115 82 124 91"/>
+    <path class="dots" d="M82 126 Q100 138 118 126"/>
+    <path class="dots" d="M99 145 Q91 118 91 91 Q91 75 100 75 Q109 75 109 91 L109 121 Q117 112 124 119 Q132 128 120 143 L111 157"/>
+    <path class="dots" d="M72 53 Q55 62 48 78 M128 53 Q145 62 152 78"/>
+    <circle class="node" cx="100" cy="28" r="4"/><circle class="node" cx="100" cy="174" r="4"/><circle class="node" cx="91" cy="76" r="3.5"/>
   </svg>
   <span class="label">So Secretive</span>
 </a>
 
 <a class="const" id="planet" href="#" aria-label="Mansion Lore">
   <svg viewBox="0 0 240 200" aria-hidden="true">
-    <circle class="dots" cx="120" cy="100" r="45"/>
-    <ellipse class="dots" cx="120" cy="100" rx="100" ry="22" transform="rotate(-20 120 100)"/>
-    <circle class="node" cx="26" cy="132" r="4"/><circle class="node" cx="214" cy="68" r="4"/><circle class="node" cx="120" cy="55" r="3"/>
+    <circle class="dots" cx="120" cy="100" r="31"/>
+    <path class="dots" d="M120 8 L130 58 L160 20 L148 67 L194 43 L164 81 L218 78 L171 101 L218 126 L166 120 L192 164 L150 137 L153 190 L124 145 L101 190 L96 145 L54 174 L76 129 L22 139 L69 105 L18 81 L72 83 L43 38 L91 67 Z"/>
+    <path class="dots" d="M120 8 L120 69 M218 78 L151 91 M218 126 L151 111 M153 190 L137 131 M22 139 L89 113 M43 38 L95 78"/>
+    <circle class="node" cx="120" cy="8" r="4"/><circle class="node" cx="218" cy="78" r="4"/><circle class="node" cx="153" cy="190" r="4"/>
   </svg>
   <span class="label">Mansion Lore</span>
 </a>
@@ -98,7 +103,7 @@
 <script>
 const tb=document.getElementById("tale"),cd=document.getElementById("card");
 tb.onclick=()=>{const o=cd.classList.toggle("open");tb.setAttribute("aria-expanded",o)};
-document.getElementById("planet").href = TALEVERSE.wiki;
+document.querySelectorAll(".const").forEach(el => el.addEventListener("click", e => e.preventDefault()));
 
 // ---- Starfield + dotted constellation title ----
 const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
@@ -128,9 +133,9 @@ function build() {
   const off = document.createElement("canvas"); off.width = tw; off.height = th;
   const o = off.getContext("2d");
   o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "middle";
-  o.font = "bold " + fs + 'px Georgia, "Times New Roman", serif';
-  while (o.measureText("TaleVerse").width > tw * .98) { fs * .95; o.font = "bold " + (parseInt(o.font.match(/\d+/)) - 4) + 'px Georgia, serif'; }
-  o.fillText("TaleVerse", tw / 2, th / 2);
+  o.font = fs + 'px "Times New Roman", Times, serif';
+  while (o.measureText("TALEVERSE").width > tw * .98) { fs * .95; o.font = (parseInt(o.font.match(/\d+/)) - 4) + 'px "Times New Roman", Times, serif'; }
+  o.fillText("TALEVERSE", tw / 2, th / 2);
   const d = o.getImageData(0, 0, tw, th).data;
   const on = (x, y) => x >= 0 && y >= 0 && x < tw && y < th && d[(y * tw + x) * 4 + 3] > 128;
   const edge = [];
