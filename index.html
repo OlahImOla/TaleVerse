@@ -3,198 +3,603 @@
 <head>
 <meta charset="utf-8">
 <title>TaleVerse</title>
-<meta name="claude:search" content="TaleVerse is a starfield landing page with a large dotted constellation title in the middle. Small constellation icons glow when hovered and act as links to stories, such as a bear head labelled Yan Gone Wrong. Looks like a night sky with twinkling stars.">
+<meta name="description" content="TaleVerse: stand inside a night sky, look around with your mouse, and find the constellations and the book of stories.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-  :root {
-    box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    --bg: #02030a;
-    --star: #dfe9ff;
-    --glow: #9cc3ff;
-  }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
-  * { box-sizing: border-box; }
-  body { margin: 0; height: 100%; background: var(--bg); color: var(--star); overflow: hidden; font-family: Georgia, "Times New Roman", serif; }
-  canvas#sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .const {
-    position: absolute; display: block; color: var(--star); text-decoration: none;
-    outline: none; -webkit-tap-highlight-color: transparent;
-  }
-  .const svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .const .dots { fill: none; stroke: var(--star); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0.1 8;
-    opacity: .75; transition: stroke .35s, stroke-width .35s, opacity .35s, filter .35s; }
-  .const .node { fill: var(--star); opacity: .9; transition: r .35s, opacity .35s; }
-  .const:hover .dots, .const:focus-visible .dots {
-    stroke: #fff; stroke-width: 6; opacity: 1;
-    filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px var(--glow)) drop-shadow(0 0 26px var(--glow));
-  }
-  .const:hover .node, .const:focus-visible .node { opacity: 1; filter: drop-shadow(0 0 8px #fff); }
-  .label {
-    position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px);
-    white-space: nowrap; font-size: clamp(14px, 1.5vw, 20px); letter-spacing: .12em;
-    color: #fff; text-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow);
-    opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none;
-  }
-  .const:hover .label, .const:focus-visible .label { opacity: 1; transform: translate(-50%, 0); }
-  #bear   { top: 6vh; right: 6vw; width: clamp(150px, 22vw, 310px); }
-  #moon   { left: 7vw; bottom: 14vh; width: clamp(100px, 13vw, 180px); }
-  #planet { right: 14vw; bottom: 12vh; width: clamp(120px, 16vw, 230px); }
-  @media (max-width: 600px) {
-    #bear { top: 5vh; right: 6vw; }
-    #moon { left: 6vw; bottom: 8vh; }
-    #planet { right: 6vw; bottom: 10vh; }
-  }
-  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  #tale{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;
-    background:#0b1022cc;border:1px solid #27345f;border-radius:999px;padding:6px 16px 6px 6px;color:var(--star);font:inherit;cursor:pointer;backdrop-filter:blur(6px);transition:box-shadow .3s,border-color .3s}
-  #tale:hover{border-color:var(--glow);box-shadow:0 0 22px #9cc3ff77}
-  #tale img{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 25%}
-  #card{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,90vw);background:#0b1022ee;border:1px solid #27345f;border-radius:16px;padding:16px;
-    text-align:center;line-height:1.5;display:none;box-shadow:0 0 40px #4a6bd455;z-index:5}
-  #card.open{display:block}#card img{width:110px;border-radius:12px;margin-bottom:8px}#card p{margin:6px 0;color:#b9c8ee}
+  :root { --bg: #02030a; --star: #dfe9ff; --glow: #9cc3ff; }
+  html, body { height: 100%; margin: 0; }
+  body { background: radial-gradient(ellipse at 50% 40%, #070b1f 0%, #02030a 72%); color: var(--star); overflow: hidden;
+         font-family: Georgia, "Times New Roman", serif; padding-top: env(safe-area-inset-top); }
+  canvas#sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  h1.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  #enter { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding-bottom: 12vh;
+           background: linear-gradient(to top, rgba(2, 3, 10, .85), rgba(2, 3, 10, 0) 60%); cursor: pointer; text-align: center; padding: 20px; transition: opacity .45s; }
+  #enter.hide { opacity: 0; pointer-events: none; }
+  #enter h2 { margin: 0; font-weight: 400; font-size: clamp(24px, 3.6vw, 44px); letter-spacing: .28em; text-shadow: 0 0 20px var(--glow), 0 0 40px #4a6bd4; }
+  #enter .go { font-size: clamp(15px, 1.6vw, 20px); letter-spacing: .2em; color: #fff; text-shadow: 0 0 12px var(--glow); animation: pulse 2.4s ease-in-out infinite; }
+  #enter p { margin: 0; color: #aebde6; font-size: clamp(13px, 1.3vw, 16px); letter-spacing: .06em; line-height: 1.8; }
+  #enter kbd { border: 1px solid #3a4c85; border-radius: 6px; padding: 1px 8px; background: #0b1022; font: inherit; font-size: .92em; color: #fff; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  #hint { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4; pointer-events: none;
+          font-size: 13px; letter-spacing: .1em; color: #9fb2e0; opacity: .6; white-space: nowrap; text-shadow: 0 0 8px #000; }
+  #hint:empty { display: none; }
+
+  #lib { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(2, 3, 10, .72); padding: 14px; }
+  #lib.open { display: flex; }
+  #lib .panel { width: min(540px, 100%); max-height: 88vh; overflow: auto; background: #0b1022f2; border: 1px solid #27345f; border-radius: 16px;
+                padding: 20px; box-shadow: 0 0 50px #4a6bd455; }
+  #lib h2 { margin: 0; font-weight: 400; letter-spacing: .16em; text-shadow: 0 0 14px var(--glow); }
+  #lib .sub { margin: 4px 0 6px; color: #9fb2e0; font-size: .95rem; }
+  .story { display: flex; gap: 14px; align-items: center; padding: 10px; margin-top: 10px; border: 1px solid #1b2547; border-radius: 12px;
+           background: #0a0f22; color: inherit; text-decoration: none; transition: border-color .25s, box-shadow .25s; }
+  .story:hover, .story:focus-visible { border-color: var(--glow); box-shadow: 0 0 16px #9cc3ff44; outline: none; }
+  .story img, .story .ph { width: 54px; height: 72px; flex: none; border-radius: 6px; object-fit: cover; background: #121a38; }
+  .story .ph { display: flex; align-items: center; justify-content: center; color: #5b6fa8; font-size: 22px; }
+  .story b { display: block; letter-spacing: .04em; font-weight: 400; font-size: 1.1rem; }
+  .story span { display: block; color: #9fb2e0; font-size: .9rem; line-height: 1.4; }
+  .story i { display: inline-block; margin-top: 6px; font-style: normal; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: #7f95cf; }
+  #lib .close { display: block; margin: 16px auto 0; background: #121a38; color: var(--star); border: 1px solid #27345f; border-radius: 999px; padding: 8px 22px;
+                font: inherit; letter-spacing: .1em; cursor: pointer; }
+  #lib .close:hover { border-color: var(--glow); box-shadow: 0 0 14px #9cc3ff55; }
 </style>
 </head>
 <body>
-<h1>TaleVerse</h1>
+<h1 class="sr">TaleVerse</h1>
 <canvas id="sky"></canvas>
+
+<div id="enter">
+  <div class="go">CLICK TO ENTER</div>
+  <p>Move your mouse to look around &middot; Hold <kbd>Alt</kbd> to free your cursor<br>Look straight down to find the book</p>
+</div>
+<div id="hint"></div>
+
+<div id="lib" role="dialog" aria-label="The Library">
+  <div class="panel">
+    <h2>THE LIBRARY</h2>
+    <div class="sub">Every story is a star in the same sky.</div>
+    <div id="shelf"></div>
+    <button class="close" id="libClose">Close</button>
+  </div>
+</div>
+
 <script src="stories.js"></script>
-
-<a class="const" id="bear" href="reader.html?story=yan-gone-wrong" aria-label="Yan Gone Wrong.">
-  <svg viewBox="0 0 300 260" aria-hidden="true">
-    <path class="dots" d="M75 82 C40 110 30 150 50 190 C80 235 220 235 250 190 C270 150 260 110 225 82 C190 64 110 64 75 82 Z"/>
-    <circle class="dots" cx="82" cy="58" r="22"/>
-    <circle class="dots" cx="218" cy="58" r="22"/>
-    <ellipse class="dots" cx="150" cy="158" rx="40" ry="34"/>
-    <ellipse class="dots" cx="150" cy="146" rx="15" ry="8"/>
-    <circle class="node" cx="82" cy="36" r="4"/><circle class="node" cx="218" cy="36" r="4"/>
-    <circle class="node" cx="32" cy="150" r="3.5"/><circle class="node" cx="268" cy="150" r="3.5"/>
-    <circle class="node" cx="150" cy="224" r="4"/><circle class="node" cx="62" cy="206" r="3"/><circle class="node" cx="238" cy="206" r="3"/>
-  </svg>
-  <span class="label">Yan Gone Wrong.</span>
-</a>
-
-<a class="const" id="moon" href="reader.html?story=so-secretive" aria-label="So Secretive">
-  <svg viewBox="0 0 200 200" aria-hidden="true">
-    <path class="dots" d="M54 72 Q54 34 100 30 Q146 34 146 78 L146 112 Q144 164 100 174 Q56 164 54 112 Z"/>
-    <path class="dots" d="M78 91 Q87 82 96 91 M106 91 Q115 82 124 91"/>
-    <path class="dots" d="M82 126 Q100 138 118 126"/>
-    <path class="dots" d="M99 145 Q91 118 91 91 Q91 75 100 75 Q109 75 109 91 L109 121 Q117 112 124 119 Q132 128 120 143 L111 157"/>
-    <path class="dots" d="M72 53 Q55 62 48 78 M128 53 Q145 62 152 78"/>
-    <circle class="node" cx="100" cy="28" r="4"/><circle class="node" cx="100" cy="174" r="4"/><circle class="node" cx="91" cy="76" r="3.5"/>
-  </svg>
-  <span class="label">So Secretive</span>
-</a>
-
-<a class="const" id="planet" href="#" aria-label="Mansion Lore">
-  <svg viewBox="0 0 240 200" aria-hidden="true">
-    <circle class="dots" cx="120" cy="100" r="31"/>
-    <path class="dots" d="M120 8 L130 58 L160 20 L148 67 L194 43 L164 81 L218 78 L171 101 L218 126 L166 120 L192 164 L150 137 L153 190 L124 145 L101 190 L96 145 L54 174 L76 129 L22 139 L69 105 L18 81 L72 83 L43 38 L91 67 Z"/>
-    <path class="dots" d="M120 8 L120 69 M218 78 L151 91 M218 126 L151 111 M153 190 L137 131 M22 139 L89 113 M43 38 L95 78"/>
-    <circle class="node" cx="120" cy="8" r="4"/><circle class="node" cx="218" cy="78" r="4"/><circle class="node" cx="153" cy="190" r="4"/>
-  </svg>
-  <span class="label">Mansion Lore</span>
-</a>
-
-<button id="tale" aria-expanded="false"><img src="img/tale.jpg" alt=""><span>Tale</span></button>
-<div id="card" role="dialog" aria-label="About Tale"><img src="img/tale.jpg" alt="Tale"><h3 style="margin:4px 0">Tale</h3>
-<p>Keeper of the TaleVerse, where every story I write is a star in the same sky.</p></div>
 <script>
-const tb=document.getElementById("tale"),cd=document.getElementById("card");
-tb.onclick=()=>{const o=cd.classList.toggle("open");tb.setAttribute("aria-expanded",o)};
-// Constellation anchors navigate to their matching story readers.
+"use strict";
 
-// ---- Starfield + dotted constellation title ----
-const cv = document.getElementById("sky"), ctx = cv.getContext("2d");
-let W, H, dpr, bg = [], title = [], mouse = { x: -999, y: -999 };
-const M = 140; // extra star margin so parallax never shows an edge
-const tgt = { x: 0, y: 0 }, cur = { x: 0, y: 0 };
-const icons = [...document.querySelectorAll('.const')].map((el, i) => ({ el, depth: [.8, .65, .75][i] || .7 }));
+const $ = id => document.getElementById(id);
+const cv = $("sky"), ctx = cv.getContext("2d");
+const enterEl = $("enter"), hintEl = $("hint"), libEl = $("lib");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function build() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+// ================= canvas / camera =================
+let W, H, dpr, CX, CY, F;
+const FOVY = 70 * Math.PI / 180;
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CX = W / 2; CY = H / 2;
+  F = 0.5 * Math.min(H, W * .62) / Math.tan(FOVY / 2);      // focal length in px
+}
+addEventListener("resize", resize); resize();
 
-  bg = [];
-  const n = Math.floor((W + 2 * M) * (H + 2 * M) / 2200);
-  for (let i = 0; i < n; i++) {
-    const dp = .08 + Math.random() * .42; // far stars move little, near stars move more
-    bg.push({ x: -M + Math.random() * (W + 2 * M), y: -M + Math.random() * (H + 2 * M), d: dp,
-      r: Math.random() < .04 ? 1.8 : (.3 + dp * 1.4) * Math.random() + .3,
-      p: Math.random() * 6.28, s: .5 + Math.random() * 1.5 });
-  }
+let yaw = 0, pitch = .1, tYaw = 0, tPitch = .1;
+const SENS = .0022, PMAX = Math.PI / 2 - .008;
+let cY = 1, sY = 0, cP = 1, sP = 0, camx = 0, camy = 0, camz = 0;
+let px = 0, py = 0, pz = 0;                                  // projection output
+// world: x right, y up, z forward (at yaw 0). Camera only rotates (plus a tiny sway for parallax).
+function projDir(x, y, z) {
+  const x1 = x * cY - z * sY, z1 = x * sY + z * cY, y2 = y * cP - z1 * sP, z2 = y * sP + z1 * cP;
+  pz = z2; if (z2 <= .02) return false;
+  const k = F / z2; px = CX + x1 * k; py = CY - y2 * k; return true;
+}
+const projPos = (x, y, z) => projDir(x - camx, y - camy, z - camz);
 
-  // title: render text, keep outline pixels, thin out into evenly spaced dots
-  const fs = Math.min(W * 0.17, 230);
-  const tw = Math.ceil(Math.min(W * .94, fs * 5.4)), th = Math.ceil(fs * 1.4);
-  const off = document.createElement("canvas"); off.width = tw; off.height = th;
-  const o = off.getContext("2d");
-  o.fillStyle = "#fff"; o.textAlign = "center"; o.textBaseline = "middle";
-  o.font = fs + 'px "Times New Roman", Times, serif';
-  while (o.measureText("TALEVERSE").width > tw * .98) { fs * .95; o.font = (parseInt(o.font.match(/\d+/)) - 4) + 'px "Times New Roman", Times, serif'; }
-  o.fillText("TALEVERSE", tw / 2, th / 2);
-  const d = o.getImageData(0, 0, tw, th).data;
-  const on = (x, y) => x >= 0 && y >= 0 && x < tw && y < th && d[(y * tw + x) * 4 + 3] > 128;
-  const edge = [];
-  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
-    if (on(x, y) && (!on(x - 2, y) || !on(x + 2, y) || !on(x, y - 2) || !on(x, y + 2))) edge.push([x, y]);
-  }
-  // shuffle for organic spacing, then greedy pick with min distance
-  for (let i = edge.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [edge[i], edge[j]] = [edge[j], edge[i]]; }
-  const gap = Math.max(5, fs / 28), cell = gap, grid = new Map();
-  title = [];
-  const ox = (W - tw) / 2, oy = (H - th) / 2;
-  for (const [x, y] of edge) {
-    const gx = x / cell | 0, gy = y / cell | 0; let ok = true;
-    for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) {
-      const arr = grid.get((gx + a) + "," + (gy + b));
-      if (arr) for (const q of arr) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < gap * gap) { ok = false; break; }
+// ================= star sprites (shared with the 2D version) =================
+// Pre-rendered star sprites: bright core, soft halo, tapered diffraction spikes. Cheap to stamp thousands of times.
+function makeStar(rgb, spiked) {
+  const N = 128, h = N / 2, c = document.createElement("canvas"); c.width = c.height = N;
+  const g = c.getContext("2d");
+  const halo = g.createRadialGradient(h, h, 0, h, h, h);
+  halo.addColorStop(0,   "rgba(255,255,255,1)");
+  halo.addColorStop(.07, "rgba(255,255,255,1)");
+  halo.addColorStop(.13, "rgba(" + rgb + ",.75)");
+  halo.addColorStop(.28, "rgba(" + rgb + ",.22)");
+  halo.addColorStop(.55, "rgba(" + rgb + ",.06)");
+  halo.addColorStop(1,   "rgba(" + rgb + ",0)");
+  g.fillStyle = halo; g.fillRect(0, 0, N, N);
+  if (spiked) {
+    g.translate(h, h);
+    for (let i = 0; i < 8; i++) {
+      const long = i % 2 === 0, L = long ? h : h * .5, w = long ? 1.9 : 1.1;
+      g.save(); g.rotate(i * Math.PI / 4 );
+      const lg = g.createLinearGradient(0, 0, L, 0);
+      lg.addColorStop(0, "rgba(255,255,255," + (long ? .95 : .5) + ")");
+      lg.addColorStop(.35, "rgba(" + rgb + "," + (long ? .5 : .22) + ")");
+      lg.addColorStop(1, "rgba(" + rgb + ",0)");
+      g.fillStyle = lg; g.beginPath(); g.moveTo(0, -w); g.lineTo(L, 0); g.lineTo(0, w); g.closePath(); g.fill();
+      g.restore();
     }
-    if (!ok) continue;
-    const k = gx + "," + gy; (grid.get(k) || grid.set(k, []).get(k)).push([x, y]);
-    title.push({ x: x + ox, y: y + oy, r: Math.random() < .08 ? 2.6 : 1.5, p: Math.random() * 6.28 });
   }
+  return c;
+}
+const TINT = ["255,255,255", "190,214,255", "150,185,255", "255,226,190"];   // white, ice, blue, warm
+const SPR = TINT.map(t => [makeStar(t, false), makeStar(t, true)]);
+const pickTint = () => { const r = Math.random(); return r < .38 ? 0 : r < .66 ? 1 : r < .88 ? 2 : 3; };
+
+
+function dot(x, y, r, a, glow, spr) {
+  const h = r * (8 + 2.5 * glow);
+  ctx.globalAlpha = a > 1 ? 1 : a < 0 ? 0 : a;
+  ctx.drawImage(spr || SPR[0][0], x - h, y - h, h * 2, h * 2);
+}
+function makeGlow(rgb) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(" + rgb + ",1)"); gr.addColorStop(.35, "rgba(" + rgb + ",.3)"); gr.addColorStop(1, "rgba(" + rgb + ",0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return c;
+}
+const GLOW = { blue: makeGlow("110,150,255"), violet: makeGlow("150,100,255"), rose: makeGlow("255,120,190"), teal: makeGlow("80,220,210"), gold: makeGlow("255,215,150") };
+
+// ================= the sky: far shell, milky way, mid + near stars =================
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function randDir() { const y = rnd(-1, 1), a = rnd(0, 6.2832), r = Math.sqrt(1 - y * y); return [r * Math.cos(a), y, r * Math.sin(a)]; }
+const MWn = norm([.35, .78, .52]), MWb1 = norm(cross(MWn, [1, 0, 0])), MWb2 = cross(MWn, MWb1);
+function mwDir(sigma) {                                      // a direction near the milky-way great circle
+  const a = rnd(0, 6.2832), g = (Math.random() + Math.random() + Math.random() - 1.5) * sigma * 1.6, c = Math.cos(a), s = Math.sin(a);
+  return norm([MWb1[0] * c + MWb2[0] * s + MWn[0] * g, MWb1[1] * c + MWb2[1] * s + MWn[1] * g, MWb1[2] * c + MWb2[2] * s + MWn[2] * g]);
 }
 
-function dot(x, y, r, a, glow) {
-  if (glow > 0) {
-    ctx.fillStyle = "rgba(156,195,255," + (.18 * glow * a) + ")";
-    ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, 6.283); ctx.fill();
+const FAR = [];
+for (let i = 0; i < 7500; i++) FAR.push({ d: randDir(), t: pickTint(), a: .16 + Math.pow(Math.random(), 2) * .7, s: Math.random() < .05 ? 1.9 : .8 + Math.random() * .8 });
+for (let i = 0; i < 3800; i++) FAR.push({ d: mwDir(.16), t: Math.random() < .5 ? 1 : Math.random() < .5 ? 2 : 0, a: .14 + Math.pow(Math.random(), 2) * .55, s: .7 + Math.random() * .7 });
+FAR.sort((a, b) => a.t - b.t);
+const NF = FAR.length;
+const fx = new Float32Array(NF), fy = new Float32Array(NF), fz = new Float32Array(NF), fa = new Float32Array(NF), fsz = new Float32Array(NF),
+      fp = new Float32Array(NF), fsp = new Float32Array(NF), fox = new Float32Array(NF), foy = new Float32Array(NF);
+const fgroup = [[0, 0], [0, 0], [0, 0], [0, 0]];
+FAR.forEach((s, i) => { fx[i] = s.d[0]; fy[i] = s.d[1]; fz[i] = s.d[2]; fa[i] = s.a; fsz[i] = s.s; fp[i] = rnd(0, 6.28); fsp[i] = rnd(.6, 2.6);
+  if (i === 0 || FAR[i - 1].t !== s.t) fgroup[s.t][0] = i; fgroup[s.t][1] = i + 1; });
+const FARFILL = TINT.map(t => "rgb(" + t + ")");
+
+const STARS2 = [];                                           // mid + near stars drawn with sprites
+for (let i = 0; i < 700; i++) { const r = .5 + Math.pow(Math.random(), 2) * 1.1, d = Math.random() < .35 ? mwDir(.2) : randDir();
+  STARS2.push({ d, r, a: rnd(.4, .9), p: rnd(0, 6.28), sp: rnd(.6, 2.4), j: Math.random(), ox: 0, oy: 0, glow: r > .9 ? .7 : .15, spr: SPR[pickTint()][r > .9 ? 1 : 0] }); }
+for (let i = 0; i < 70; i++) { const r = 1.3 + Math.random() * 1.2;
+  STARS2.push({ d: randDir(), r, a: rnd(.7, 1), p: rnd(0, 6.28), sp: rnd(.5, 1.6), j: Math.random(), ox: 0, oy: 0, glow: 1, spr: SPR[Math.random() < .5 ? 0 : pickTint()][1] }); }
+
+const BLOBS = [];                                            // soft milky-way haze + a few coloured nebulae
+for (let i = 0; i < 34; i++) BLOBS.push({ d: mwDir(.05), g: i % 5 === 0 ? GLOW.violet : GLOW.blue, a: rnd(.04, .07), sz: rnd(.16, .3) });
+const NEB = [[GLOW.violet, .07], [GLOW.blue, .06], [GLOW.rose, .05], [GLOW.teal, .05], [GLOW.violet, .06], [GLOW.rose, .045], [GLOW.blue, .06]];
+NEB.forEach(([g, a]) => BLOBS.push({ d: randDir(), g, a, sz: rnd(.4, .7) }));
+
+// ================= repel (stars drift away from whatever you hover) =================
+let ptx = 0, pty = 0;
+function pushFor(bx, by, jit, act) {
+  let tx = 0, ty = 0;
+  for (let k = 0; k < act.length; k++) {
+    const a = act[k], extra = 14 + 46 * jit; let dx = bx - a.x, dy = by - a.y, p, ux, uy;
+    if (a.hw) {                                              // box (the title)
+      const ax = Math.abs(dx) - a.hw, ay = Math.abs(dy) - a.hh, qx = Math.max(ax, 0), qy = Math.max(ay, 0), d = Math.hypot(qx, qy);
+      if (d > 420) continue;
+      if (ax < 0 && ay < 0) { if (ay > ax) { ux = 0; uy = Math.sign(dy) || 1; p = -ay + extra; } else { ux = Math.sign(dx) || 1; uy = 0; p = -ax + extra; } }
+      else { ux = qx * Math.sign(dx) / d; uy = qy * Math.sign(dy) / d; p = extra * Math.exp(-d / 90); }
+    } else {                                                 // circle
+      const d = Math.hypot(dx, dy) || .01; if (d > a.R + 420) continue;
+      p = d < a.R ? (a.R - d) + extra : extra * Math.exp(-(d - a.R) / 90); ux = dx / d; uy = dy / d;
+    }
+    p *= a.e; tx += ux * p; ty += uy * p;
   }
-  ctx.fillStyle = "rgba(235,242,255," + a + ")";
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+  ptx = tx; pty = ty;
 }
 
-function frame(t) {
-  t /= 1000;
-  ctx.clearRect(0, 0, W, H);
-  // ease toward the mouse; at a screen corner the scene shifts fully toward that corner
-  cur.x += (tgt.x - cur.x) * .07; cur.y += (tgt.y - cur.y) * .07;
-  const max = Math.min(90, W * .06);
-  for (const s of bg) dot(s.x + cur.x * max * s.d, s.y + cur.y * max * s.d, s.r, .45 + .45 * Math.sin(t * s.s + s.p), s.r > 1.5 ? 1 : 0);
-  const tx = cur.x * max * .55, ty = cur.y * max * .55;
-  for (const s of title) {
-    const x = s.x + tx, y = s.y + ty;
-    const dist = Math.hypot(x - mouse.x, y - mouse.y);
-    const near = Math.max(0, 1 - dist / 140);
-    const a = Math.min(1, .75 + .2 * Math.sin(t * 1.4 + s.p) + near * .3);
-    dot(x, y, s.r * (1 + near * .5), a, .6 + near * 1.6);
+// ================= world objects: title, three constellations, the book =================
+// Tiny builder: pair() makes mirrored Left/Right stars, chain() links a path (and its mirror image).
+function mk(vb) {
+  const names = [], stars = [], edges = [], seen = new Set();
+  const star = (n, x, y, r = 1.4) => { names.push(n); stars.push([x, y, r]); };
+  const pair = (n, x, y, r = 1.4) => { star(n + "L", x, y, r); star(n + "R", vb[0] - x, y, r); };
+  const mir = n => n.endsWith("L") ? n.slice(0, -1) + "R" : n.endsWith("R") ? n.slice(0, -1) + "L" : n;
+  const link = (a, b) => {
+    const i = names.indexOf(a), j = names.indexOf(b);
+    if (i < 0 || j < 0) throw new Error("bad link " + a + " " + b);
+    const k = i < j ? i + "-" + j : j + "-" + i;
+    if (!seen.has(k)) { seen.add(k); edges.push([i, j]); }
+  };
+  const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) { link(n[i], n[i + 1]); link(mir(n[i]), mir(n[i + 1])); } };
+  return { star, pair, link, chain, done: () => ({ vb, stars, edges }) };
+}
+
+// Yan Gone Wrong: a bear (round head, big round ears, muzzle + nose, shoulders)
+function bear() {
+  const b = mk([300, 222]), cx = 150, cy = 130, rx = 92, ry = 82;
+  // head ring: top + bottom on the axis, mirrored pairs between
+  b.star("hTop", cx, cy - ry, 2.2); b.star("hBot", cx, cy + ry, 2.2);
+  for (let i = 1; i <= 5; i++) { const a = (-90 - 30 * i) * Math.PI / 180; b.pair("h" + i, cx + rx * Math.cos(a), cy + ry * Math.sin(a), i === 3 ? 1.8 : 1.4); }
+  b.chain("hTop", "h1L", "h2L", "h3L", "h4L", "h5L", "hBot");
+  // round ears: outer arc + a little inner-ear ring
+  for (let i = 0; i < 6; i++) { const a = (132 + 36 * i) * Math.PI / 180; b.pair("ea" + i, 64 + 30 * Math.cos(a), 52 + 30 * Math.sin(a), i === 3 ? 2.4 : 1.5); }
+  b.chain("ea0L", "ea1L", "ea2L", "ea3L", "ea4L", "ea5L");
+  b.link("ea0L", "h2L"); b.link("ea0R", "h2R"); b.link("ea5L", "h1L"); b.link("ea5R", "h1R");
+  for (let i = 0; i < 4; i++) { const a = (i * 90 + 45) * Math.PI / 180; b.pair("in" + i, 68 + 13 * Math.cos(a), 56 + 13 * Math.sin(a), 1.1); }
+  b.chain("in0L", "in1L", "in2L", "in3L", "in0L");
+  // face
+  b.pair("eye", 112, 112, 2.4); b.chain("eyeL", "eyeR");
+  b.pair("mz0", 130, 142, 1.2); b.pair("mz1", 112, 158, 1.3); b.pair("mz2", 120, 186, 1.3); b.star("mzB", 150, 198, 1.4);
+  b.chain("mz0L", "mz0R"); b.chain("mz0L", "mz1L", "mz2L", "mzB");                          // muzzle
+  b.pair("nz", 138, 150, 1.8); b.star("nzB", 150, 164, 2.6); b.chain("nzL", "nzB"); b.chain("nzL", "nzR");   // nose
+  b.star("mth", 150, 178, 1.1); b.pair("sm", 138, 186, 1.1); b.chain("nzB", "mth", "smL");   // mouth
+  b.chain("eyeL", "nzL");
+  return b.done();
+}
+
+// So Secretive: a masquerade mask under a crescent moon
+function mask() {
+  const b = mk([260, 172]);
+  // crescent (opens to the right)
+  b.star("moA", 158, 4, 2.2); b.star("moB", 134, 6, 1.3); b.star("moC", 114, 20, 1.4); b.star("moD", 106, 40, 1.4);
+  b.star("moE", 116, 58, 1.3); b.star("moF", 152, 64, 2.2);
+  b.star("mi1", 138, 22, 1.1); b.star("mi2", 132, 40, 1.2); b.star("mi3", 140, 54, 1.1);
+  b.chain("moA", "moB", "moC", "moD", "moE", "moF", "mi3", "mi2", "mi1", "moA");
+  // mask outline
+  b.star("browC", 130, 80, 2); b.star("noseC", 130, 128, 2.2); b.star("gem", 130, 100, 2.6);
+  b.pair("brow", 94, 74, 1.4); b.pair("br2", 62, 72, 1.2); b.pair("temp", 30, 86, 1.7); b.pair("wing", 6, 112, 2.6);
+  b.pair("lowOut", 28, 142, 1.4); b.pair("lowMid", 70, 160, 1.5); b.pair("lowIn", 110, 148, 1.4);
+  b.chain("browC", "browL", "br2L", "tempL", "wingL", "lowOutL", "lowMidL", "lowInL", "noseC");
+  // eye holes (almond) with a bright star in each
+  b.pair("eyeOut", 44, 108, 1.3); b.pair("eyeTop", 74, 92, 1.4); b.pair("eyeIn", 104, 106, 1.3);
+  b.pair("eyeBot", 74, 124, 1.3); b.pair("eyeC", 74, 108, 2.4);
+  b.chain("eyeOutL", "eyeTopL", "eyeInL", "eyeBotL", "eyeOutL"); b.chain("eyeOutL", "eyeCL", "eyeInL");
+  b.chain("tempL", "eyeOutL"); b.chain("wingL", "eyeOutL");
+  // forehead gem + cheek filigree
+  b.link("browC", "gem"); b.link("gem", "noseC"); b.chain("gem", "eyeInL");
+  b.pair("fil", 52, 142, 1.1); b.chain("eyeBotL", "filL", "lowMidL");
+  return b.done();
+}
+
+// Mansion Lore: the sword's guard (sunburst boss, clawed cross-guard, grip below the pommel, blade point)
+function guard() {
+  const b = mk([340, 270]), C = [170, 118];
+  const P = (deg, r) => [C[0] + Math.cos(deg * Math.PI / 180) * r, C[1] + Math.sin(deg * Math.PI / 180) * r];
+  for (let k = 0; k < 8; k++) {
+    const long = k % 2 === 0, t = P(-90 + 45 * k, long ? 68 : 56), s = P(-67.5 + 45 * k, 38), g = P(-67.5 + 45 * k, 19);
+    b.star("lt" + k, t[0], t[1], long ? 2.6 : 1.9); b.star("st" + k, s[0], s[1], 1.2); b.star("rg" + k, g[0], g[1], 1.2);
   }
-  for (const i of icons) i.el.style.transform = 'translate(' + (cur.x * max * i.depth).toFixed(2) + 'px,' + (cur.y * max * i.depth).toFixed(2) + 'px)';
+  b.star("ctr", C[0], C[1], 2.8);
+  for (let k = 0; k < 8; k++) {                 // straight sun-rays + the round boss
+    b.link("lt" + k, "st" + k); b.link("st" + k, "lt" + (k + 1) % 8);
+    b.link("st" + k, "rg" + k); b.link("rg" + k, "rg" + (k + 1) % 8);
+    if (k % 2 === 0) b.link("ctr", "rg" + k);
+  }
+  // grip + pommel
+  b.star("pom", 170, 6, 2.4); b.pair("gripA", 160, 40, 1.2); b.pair("gripB", 158, 20, 1.3);
+  b.link("lt0", "gripAL"); b.link("lt0", "gripAR");
+  b.chain("gripAL", "gripBL", "pom"); b.chain("gripAL", "gripAR"); b.chain("gripBL", "gripBR");
+  // cross-guard wings ending in claws
+  b.pair("wUpIn", 92, 108, 1.3); b.pair("wUpMid", 62, 106, 1.4); b.pair("wUpOut", 34, 98, 1.5);
+  b.pair("clawTip", 8, 68, 2.6); b.pair("clawBase", 16, 110, 1.2);
+  b.pair("wLoOut", 36, 126, 1.4); b.pair("wLoMid", 62, 134, 1.3); b.pair("wLoIn", 92, 128, 1.3);
+  b.link("lt6", "wUpInL"); b.link("lt6", "wLoInL"); b.link("lt2", "wUpInR"); b.link("lt2", "wLoInR");
+  b.chain("wUpInL", "wUpMidL", "wUpOutL", "clawTipL");
+  b.chain("clawTipL", "clawBaseL", "wLoOutL", "wLoMidL", "wLoInL");
+  // lower guard tapering into the blade
+  b.pair("rs", 140, 186, 1.5); b.pair("rm", 148, 214, 1.3); b.pair("rb", 158, 240, 1.3);
+  b.star("rc1", 170, 216, 1.2); b.star("rc2", 170, 242, 1.2); b.star("bladeTip", 170, 264, 2.6);
+  b.link("lt5", "rsL"); b.link("lt3", "rsR"); b.link("lt4", "rsL"); b.link("lt4", "rsR");
+  b.chain("rsL", "rmL", "rbL", "bladeTip"); b.link("lt4", "rc1"); b.chain("rc1", "rc2", "bladeTip");
+  return b.done();
+}
+
+// The book: an open book seen from above, drawn as a constellation
+function book() {
+  const b = mk([220, 150]);
+  b.star("spineT", 110, 38, 2.2); b.star("spineB", 110, 128, 2.2); b.star("ribbon", 120, 146, 1.8);
+  b.pair("cap", 66, 22, 1.4); b.pair("corner", 14, 26, 2.4); b.pair("cornerB", 14, 126, 2.4); b.pair("capB", 66, 138, 1.4);
+  b.pair("pm", 66, 32, 1.2); b.pair("inT", 26, 40, 1.3); b.pair("inB", 26, 112, 1.3); b.pair("pmB", 66, 124, 1.2);
+  b.chain("spineT", "capL", "cornerL", "cornerBL", "capBL", "spineB");
+  b.chain("spineT", "pmL", "inTL", "inBL", "pmBL", "spineB"); b.link("spineT", "spineB"); b.link("spineB", "ribbon");
+  for (let i = 0; i < 4; i++) { const y = 56 + i * 15; b.pair("ta" + i, 38, y, 1.1); b.pair("tb" + i, i === 3 ? 70 : 92, y - (i % 2) * 3, 1.1); b.chain("ta" + i + "L", "tb" + i + "L"); }
+  return b.done();
+}
+
+// A flat sheet placed at a direction (yaw/pitch, degrees), `D` units away and `ang` degrees wide
+function planeAt(vbw, yawD, pitchD, D, ang) {
+  const y = yawD * Math.PI / 180, p = pitchD * Math.PI / 180, f = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)];
+  return { c: [f[0] * D, f[1] * D, f[2] * D], r: [Math.cos(y), 0, -Math.sin(y)], u: [-Math.sin(y) * Math.sin(p), Math.cos(p), -Math.cos(y) * Math.sin(p)],
+           s: 2 * D * Math.tan(ang * Math.PI / 360) / vbw };
+}
+function makeObj(id, label, type, sh, pl, grow) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const s of sh.stars) { x0 = Math.min(x0, s.x ?? s[0]); x1 = Math.max(x1, s.x ?? s[0]); y0 = Math.min(y0, s.y ?? s[1]); y1 = Math.max(y1, s.y ?? s[1]); }
+  const pad = 26;
+  const stars = sh.stars.map(s => Array.isArray(s) ? { x: s[0], y: s[1], r: s[2] } : s);
+  return Object.assign({ id, label, type, stars, edges: sh.edges, grow, h: 0, e: 0, flash: 0,
+    box: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], mx: (x0 + x1) / 2, my: (y0 + y1) / 2,
+    pts: stars.map(() => ({ x: 0, y: 0, r: 1, ok: false })), hit: [0, 0, 0, 0], hitOK: false, sx: 0, sy: 0, z: 1, ps: 1,
+    tw: stars.map(() => ({ p: rnd(0, 6.28), s: rnd(.8, 2.2) })), tint: stars.map(s => s.r > 2.4 ? 0 : pickTint()) }, pl);
+}
+const OBJS = [
+  makeObj("bear", "Yan Gone Wrong.", "const", bear(), null, .32),
+  makeObj("moon", "So Secretive", "const", mask(), null, .32),
+  makeObj("planet", "Mansion Lore", "const", guard(), null, .32),
+  makeObj("book", "The Library", "book", book(), null, .25)
+];
+// where everything lives around you (yaw, pitch, distance, angular width in degrees) -- tweak freely
+Object.assign(OBJS[0], planeAt(300, 38, 20, 125, 22));       // bear: ahead, up to the right
+Object.assign(OBJS[1], planeAt(260, -62, 10, 100, 26));      // mask: to the left
+Object.assign(OBJS[2], planeAt(340, 150, 16, 140, 28));      // sword guard: behind you
+Object.assign(OBJS[3], { c: [0, -70, 0], r: [1, 0, 0], u: [0, 0, 1], s: 32 / 220 });   // book: on the floor, straight down
+// optional links: set e.g. OBJS[1].href = "reader.html?story=yan-gone-wrong" to make a constellation open something
+for (const o of OBJS) o.href = null;
+
+// ================= input: pointer lock, Alt, drag fallback =================
+const canLock = !!cv.requestPointerLock && matchMedia("(pointer: fine)").matches;
+let locked = false, altHeld = false, libOpen = false, dragMode = !canLock, fromClick = false;
+const mouse = { x: CX, y: CY };
+let down = null, hovered = null, aim = 0;
+
+function lock() {
+  if (!canLock || locked) return;
+  try { const p = cv.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { cv.requestPointerLock(); } catch (e) {} }); }
+  catch (e) { try { cv.requestPointerLock(); } catch (_) {} }
+}
+function updateUI() {
+  enterEl.classList.toggle("hide", !(canLock && !dragMode && !locked && !altHeld && !libOpen));
+  hintEl.textContent = libOpen ? "" : locked ? "Hold Alt to free your cursor" : altHeld ? "Release Alt to look around" : dragMode ? "Drag to look around \u00b7 look down for the book" : "";
+}
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === cv;
+  if (locked) fromClick = false; else { mouse.x = CX; mouse.y = CY; }
+  updateUI();
+});
+document.addEventListener("pointerlockerror", () => {
+  // the page may be unable to lock the mouse here (e.g. sandboxed): after the retry has had a moment, fall back to dragging
+  setTimeout(() => { if (!locked && fromClick) { dragMode = true; updateUI(); } }, 400);
+});
+enterEl.addEventListener("click", () => { fromClick = true; lock(); });
+
+addEventListener("keydown", e => {
+  if (e.key === "Alt") { e.preventDefault(); if (!altHeld) { altHeld = true; if (locked) document.exitPointerLock(); updateUI(); } }
+  else if (e.key === "Escape" && libOpen) closeLib();
+  else if (e.key === "ArrowLeft") tYaw -= .06; else if (e.key === "ArrowRight") tYaw += .06;
+  else if (e.key === "ArrowUp") tPitch = clamp(tPitch + .06, -PMAX, PMAX); else if (e.key === "ArrowDown") tPitch = clamp(tPitch - .06, -PMAX, PMAX);
+});
+addEventListener("keyup", e => {
+  if (e.key === "Alt") { e.preventDefault(); altHeld = false; if (!libOpen) { fromClick = false; lock(); } updateUI(); }
+});
+addEventListener("blur", () => { if (altHeld) { altHeld = false; updateUI(); } });
+
+addEventListener("mousemove", e => {
+  if (libOpen) return;
+  if (locked) { tYaw += e.movementX * SENS; tPitch = clamp(tPitch - e.movementY * SENS, -PMAX, PMAX); return; }
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (down) {
+    down.dist += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (down.dist > 6) { down.moved = true; tYaw -= e.movementX * SENS * .9; tPitch = clamp(tPitch + e.movementY * SENS * .9, -PMAX, PMAX); }
+  }
+});
+cv.addEventListener("pointerdown", e => {
+  if (libOpen) return;
+  if (locked) { if (hovered) activate(hovered); return; }
+  mouse.x = e.clientX; mouse.y = e.clientY; down = { dist: 0, moved: false, id: e.pointerId };
+  if (e.pointerType === "touch") { down.tx = e.clientX; down.ty = e.clientY; }
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener("pointermove", e => {                    // touch dragging (mousemove doesn't fire for touch)
+  if (e.pointerType !== "touch" || !down) return;
+  const dx = e.clientX - down.tx, dy = e.clientY - down.ty; down.tx = e.clientX; down.ty = e.clientY; mouse.x = e.clientX; mouse.y = e.clientY;
+  down.dist += Math.abs(dx) + Math.abs(dy);
+  if (down.dist > 8) { down.moved = true; tYaw -= dx * SENS * 1.1; tPitch = clamp(tPitch + dy * SENS * 1.1, -PMAX, PMAX); }
+});
+addEventListener("pointerup", () => {
+  if (down && !down.moved) { pickHover(mouse.x, mouse.y); if (hovered) activate(hovered); }
+  down = null;
+});
+
+// ================= the Library (the book opens this) =================
+function buildShelf() {
+  const T = window.TALEVERSE || { stories: [] }, shelf = $("shelf"); shelf.textContent = "";
+  for (const s of T.stories) {
+    const a = document.createElement("a"); a.className = "story"; a.href = "reader.html?story=" + encodeURIComponent(s.id);
+    const art = s.cover ? Object.assign(document.createElement("img"), { src: s.cover, alt: "" }) : Object.assign(document.createElement("div"), { className: "ph", textContent: "\u2726" });
+    const txt = document.createElement("div");
+    txt.innerHTML = "<b></b><span></span><i></i>"; txt.children[0].textContent = s.title; txt.children[1].textContent = s.tagline || "";
+    txt.children[2].textContent = s.status === "planning" ? "In the planning stars" : "Ready to read";
+    a.append(art, txt); shelf.append(a);
+  }
+  if (T.wiki && !/YOUR-/i.test(T.wiki)) {
+    const a = document.createElement("a"); a.className = "story"; a.href = T.wiki; a.target = "_blank"; a.rel = "noopener";
+    a.innerHTML = '<div class="ph">\u2735</div><div><b>Mansion Lore</b><span>The wiki: characters, places and secrets.</span><i>Opens the wiki</i></div>'; shelf.append(a);
+  }
+}
+function openLib() { buildShelf(); libOpen = true; libEl.classList.add("open"); if (locked) document.exitPointerLock(); updateUI(); }
+function closeLib() { libOpen = false; libEl.classList.remove("open"); fromClick = true; lock(); updateUI(); }
+$("libClose").addEventListener("click", closeLib);
+libEl.addEventListener("click", e => { if (e.target === libEl) closeLib(); });
+
+function activate(o) {
+  o.flash = 1;
+  if (o.id === "book") openLib();
+  else if (o.href) location.href = o.href;
+}
+
+// ================= per-frame object math =================
+let wx = 0, wy = 0, wz = 0;
+function toWorld(o, lx, ly, sc) {                            // local sheet coords -> world
+  const dx = (lx - o.mx) * o.s * sc, dy = (ly - o.my) * o.s * sc;
+  wx = o.c[0] + o.r[0] * dx - o.u[0] * dy; wy = o.c[1] + o.r[1] * dx - o.u[1] * dy; wz = o.c[2] + o.r[2] * dx - o.u[2] * dy;
+}
+function measure(o) {
+  const b = o.box; let ok = true, mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+  for (const [lx, ly] of [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]) {
+    toWorld(o, lx, ly, 1);
+    if (!projPos(wx, wy, wz) || pz < .1) { ok = false; break; }
+    mnx = Math.min(mnx, px); mxx = Math.max(mxx, px); mny = Math.min(mny, py); mxy = Math.max(mxy, py);
+  }
+  o.hitOK = ok; o.hit[0] = mnx; o.hit[1] = mny; o.hit[2] = mxx; o.hit[3] = mxy;
+  toWorld(o, o.mx, o.my, 1);
+  if (projPos(wx, wy, wz)) { o.sx = px; o.sy = py; o.z = pz; o.ps = F / pz; } else o.ps = 0;
+}
+function pickHover(x, y) {
+  let best = null, bd = 1e9;
+  for (const o of OBJS) {
+    if (!o.hitOK) continue;
+    const h = o.hit, m = 6;
+    if (x < h[0] - m || x > h[2] + m || y < h[1] - m || y > h[3] + m) continue;
+    const d = Math.hypot(x - (h[0] + h[2]) / 2, y - (h[1] + h[3]) / 2);
+    if (d < bd) { bd = d; best = o; }
+  }
+  hovered = best;
+}
+
+function drawObj(o, t) {
+  if (o.ps <= 0) return;
+  const e = o.e, sc = 1 + o.grow * e, pts = o.pts, n = o.stars.length;
+  for (let i = 0; i < n; i++) {
+    const s = o.stars[i], p = pts[i];
+    toWorld(o, s.x, s.y, sc);
+    if (projPos(wx, wy, wz)) { p.x = px; p.y = py; p.r = Math.max(.7, s.r * o.s * (F / pz)); p.ok = true; } else p.ok = false;
+  }
+  if (o.type === "title") {
+    const mx = ptr.x, my = ptr.y;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i]; if (!p.ok || p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) continue;
+      const s = o.stars[i], near = Math.max(0, 1 - Math.hypot(p.x - mx, p.y - my) / 150);
+      const a = Math.min(1, .75 + .2 * Math.sin(t * 1.4 + s.p) + near * .3 + e * .1);
+      dot(p.x, p.y, p.r * (1 + near * .4 + e * .15), a, .5 + near * 1.8 + e * .6, s.spr);
+    }
+    return;
+  }
+  if (o.type === "book") {                                   // a soft aura so it is easy to find
+    const R = Math.max(o.hit[2] - o.hit[0], o.hit[3] - o.hit[1]) * .75;
+    ctx.globalAlpha = .2 + .08 * Math.sin(t * 1.6) + .3 * e; ctx.drawImage(GLOW.gold, o.sx - R, o.sy - R, R * 2, R * 2);
+  }
+  ctx.globalAlpha = 1; ctx.lineWidth = .7 + .5 * e; ctx.lineCap = "round"; ctx.strokeStyle = "rgba(170,200,255," + (.28 + .5 * e) + ")";
+  ctx.beginPath();
+  for (const [i, j] of o.edges) {
+    const a = pts[i], b = pts[j]; if (!a.ok || !b.ok) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ga = a.r * (1.6 + .6 * e) + 4, gb = b.r * (1.6 + .6 * e) + 4;
+    if (len <= ga + gb) continue;
+    ctx.moveTo(a.x + dx / len * ga, a.y + dy / len * ga); ctx.lineTo(b.x - dx / len * gb, b.y - dy / len * gb);
+  }
+  ctx.stroke();
+  if (e > .02 && !still) o.edges.forEach(([i, j], k) => {     // lights travelling along the lines
+    const a = pts[i], b = pts[j]; if (!a.ok || !b.ok) return; const u = (t * .4 + k * .37) % 1;
+    dot(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, .9, e * .9 * Math.sin(u * Math.PI), 1, SPR[1][0]);
+  });
+  for (let i = 0; i < n; i++) {
+    const p = pts[i]; if (!p.ok) continue; const w = o.tw[i];
+    dot(p.x, p.y, p.r * (1 + .3 * e), .8 + .2 * Math.sin(t * w.s + w.p) + e * .2, .6 + e * 1.3, SPR[o.tint[i]][1]);
+  }
+  if (o.flash > .02) {                                       // click ripple
+    const R = Math.max(o.hit[2] - o.hit[0], o.hit[3] - o.hit[1]) * (.45 + (1 - o.flash) * .5);
+    ctx.globalAlpha = o.flash * .7; ctx.lineWidth = 1.4; ctx.strokeStyle = "#cfe0ff"; ctx.beginPath(); ctx.arc(o.sx, o.sy, R, 0, 6.2832); ctx.stroke();
+  }
+}
+function drawLabel(o) {
+  if (o.e < .02 || !o.label || !o.hitOK) return;
+  ctx.save(); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = o.e;
+  ctx.font = Math.round(clamp(W * .016, 14, 22)) + "px Georgia, serif"; ctx.textAlign = "center";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "2px";
+  ctx.shadowColor = "#9cc3ff"; ctx.shadowBlur = 14; ctx.fillStyle = "#fff";
+  ctx.fillText(o.label, clamp(o.sx, 80, W - 80), Math.min(o.hit[3] + 26 + 18 * o.e, H - 24)); ctx.restore();
+}
+
+// ================= shooting stars =================
+let shoot = null, nextShoot = 4;
+function drawShoot(t) {
+  if (still) return;
+  if (!shoot && t > nextShoot) {
+    const f = [sY * cP, sP, cY * cP], a = norm([f[0] + rnd(-.7, .7), f[1] + rnd(-.5, .7), f[2] + rnd(-.3, .7)]), tg = norm(cross(a, randDir()));
+    shoot = { a, b: norm([a[0] + tg[0] * .3, a[1] + tg[1] * .3, a[2] + tg[2] * .3]), t0: t, dur: rnd(.55, .9) };
+  }
+  if (!shoot) return;
+  const u = (t - shoot.t0) / shoot.dur; if (u > 1) { shoot = null; nextShoot = t + rnd(5, 12); return; }
+  const L = (k) => [shoot.a[0] + (shoot.b[0] - shoot.a[0]) * k, shoot.a[1] + (shoot.b[1] - shoot.a[1]) * k, shoot.a[2] + (shoot.b[2] - shoot.a[2]) * k];
+  const h = L(u), tl = L(Math.max(0, u - .3));
+  if (!projDir(h[0], h[1], h[2])) return; const hx = px, hy = py;
+  if (!projDir(tl[0], tl[1], tl[2])) return;
+  const g = ctx.createLinearGradient(px, py, hx, hy); g.addColorStop(0, "rgba(200,220,255,0)"); g.addColorStop(1, "rgba(255,255,255,.95)");
+  ctx.globalAlpha = Math.sin(u * Math.PI); ctx.strokeStyle = g; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(hx, hy); ctx.stroke();
+  dot(hx, hy, 1.4, 1, 1.2, SPR[0][1]);
+}
+
+// ================= main loop =================
+const ptr = { x: 0, y: 0 };
+let lastT = 0;
+function frame(now) {
+  const t = now / 1000, dt = Math.min(.05, t - lastT || .016); lastT = t;
+  if (!locked && !down && !altHeld && !libOpen && !dragMode && !still) { tYaw += dt * .05; tPitch += (Math.sin(t * .15) * .06 + .1 - tPitch) * dt * .5; }   // slow drift while waiting
+  const k = 1 - Math.pow(.0005, dt);                          // smooth, frame-rate independent follow
+  yaw += (tYaw - yaw) * k; pitch += (tPitch - pitch) * k;
+  cY = Math.cos(yaw); sY = Math.sin(yaw); cP = Math.cos(pitch); sP = Math.sin(pitch);
+  const sw = still ? 0 : 1; camx = Math.sin(t * .21) * 3.5 * sw; camy = Math.sin(t * .17 + 1) * 1.8 * sw; camz = Math.cos(t * .13) * 3.5 * sw;
+
+  ptr.x = locked ? CX : mouse.x; ptr.y = locked ? CY : mouse.y;
+  for (const o of OBJS) measure(o);
+  if (libOpen) hovered = null; else pickHover(ptr.x, ptr.y);
+  if (!locked) cv.style.cursor = hovered ? "pointer" : down && down.moved ? "grabbing" : "grab"; else cv.style.cursor = "none";
+
+  const act = [];
+  for (const o of OBJS) {
+    const hot = o === hovered; o.h += ((hot ? 1 : 0) - o.h) * (hot ? .1 : .07);
+    if (o.h < .001 && !hot) o.h = 0; o.e = o.h * o.h * (3 - 2 * o.h); o.flash *= .94;
+    if (o.e > 0 && o.hitOK) {
+      const bw = (o.hit[2] - o.hit[0]) / 2, bh = (o.hit[3] - o.hit[1]) / 2, sc = 1 + o.grow * o.e;
+      act.push(o.type === "title" ? { x: (o.hit[0] + o.hit[2]) / 2, y: (o.hit[1] + o.hit[3]) / 2, hw: bw * sc, hh: bh * sc, e: o.e }
+                                  : { x: o.sx, y: o.sy, R: Math.hypot(bw, bh) * .85 * sc + 12, e: o.e });
+    }
+  }
+  aim += ((hovered ? 1 : 0) - aim) * .15;
+
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter";
+
+  // haze + nebulae
+  for (const b of BLOBS) if (projDir(b.d[0], b.d[1], b.d[2])) { const sz = F * b.sz; ctx.globalAlpha = b.a; ctx.drawImage(b.g, px - sz, py - sz, sz * 2, sz * 2); }
+
+  // far stars: tiny squares, batched into a few paths per tint (one fill per brightness bucket)
+  for (let g = 0; g < 4; g++) {
+    ctx.fillStyle = FARFILL[g];
+    const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    for (let i = fgroup[g][0]; i < fgroup[g][1]; i++) {
+      if (!projDir(fx[i], fy[i], fz[i])) continue;
+      let sx = px, sy = py; if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
+      pushFor(sx, sy, fp[i] / 6.2832, act);
+      fox[i] += (ptx - fox[i]) * .11; foy[i] += (pty - foy[i]) * .11; sx += fox[i]; sy += foy[i];
+      const s = fsz[i], al = fa[i] * (.68 + .32 * Math.sin(t * fsp[i] + fp[i]));
+      paths[Math.min(4, (al * 5.4) | 0)].rect(sx - s / 2, sy - s / 2, s, s);
+    }
+    for (let k = 0; k < 5; k++) { ctx.globalAlpha = (k + .5) / 5.4 + .04; ctx.fill(paths[k]); }
+  }
+  // brighter stars with halos and spikes
+  for (const s of STARS2) {
+    if (!projDir(s.d[0], s.d[1], s.d[2])) continue;
+    let sx = px, sy = py; if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+    pushFor(sx, sy, s.j, act); s.ox += (ptx - s.ox) * .11; s.oy += (pty - s.oy) * .11;
+    dot(sx + s.ox, sy + s.oy, s.r, s.a * (.7 + .3 * Math.sin(t * s.sp + s.p)), s.glow, s.spr);
+  }
+
+  drawShoot(t);
+  for (const o of OBJS) { drawObj(o, t); }
+  ctx.globalAlpha = 1;
+  for (const o of OBJS) drawLabel(o);
+
+  // aiming reticle while the mouse is locked
+  if (locked) {
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = .55 + .4 * aim; ctx.strokeStyle = "#dfe9ff"; ctx.fillStyle = "#fff"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(CX, CY, 3 + 7 * aim, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.arc(CX, CY, 1.1, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+  }
   requestAnimationFrame(frame);
 }
-
-addEventListener("pointermove", e => {
-  mouse.x = e.clientX; mouse.y = e.clientY;
-  tgt.x = Math.max(-1, Math.min(1, e.clientX / W * 2 - 1));
-  tgt.y = Math.max(-1, Math.min(1, e.clientY / H * 2 - 1));
-});
-document.addEventListener("mouseleave", () => { mouse.x = mouse.y = -999; tgt.x = tgt.y = 0; });
-let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(build, 150); });
-build(); requestAnimationFrame(frame);
+updateUI();
+requestAnimationFrame(frame);
+window.TV = { look(yd, pd) { tYaw = yaw = yd * Math.PI / 180; tPitch = pitch = clamp(pd * Math.PI / 180, -PMAX, PMAX); }, free() { dragMode = true; updateUI(); }, state: () => ({ locked, dragMode, hovered: hovered && hovered.id }) };
 </script>
 </body>
 </html>

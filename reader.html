@@ -1,29 +1,95 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8">
 <title>TaleVerse Reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#02030a;--panel:#0b1022;--ink:#e6eeff;--dim:#8fa3cf;--glow:#9cc3ff}*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
-header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid #1b2547;flex-wrap:wrap;position:sticky;top:0;z-index:2}
-a,button{color:var(--ink);text-decoration:none}.back{color:var(--dim)}h1{font-size:1.05rem;margin:0;letter-spacing:.06em;flex:1;min-width:120px}
-button,.btn{background:#121a38;border:1px solid #27345f;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}button:hover,.btn:hover{border-color:var(--glow);box-shadow:0 0 12px #9cc3ff55}
-main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:22px 12px;scroll-behavior:smooth}
-#pdfPages{display:flex;flex-direction:column;align-items:center;gap:18px}#pdfPages canvas{max-width:100%;height:auto!important;background:#fff;box-shadow:0 0 35px #4a6bd433}
-#odtContent{background:#fff;color:#20232a;max-width:850px;min-height:100%;margin:0 auto;padding:clamp(24px,5vw,58px);font-family:'Times New Roman',serif;font-size:17px;line-height:1.6;overflow-wrap:anywhere;box-shadow:0 0 35px #4a6bd433}
-#odtContent p{margin:0 0 .85em;white-space:pre-wrap}#odtContent h1,#odtContent h2,#odtContent h3{line-height:1.25;margin:1.2em 0 .55em}
-#msg{margin:20vh auto;text-align:center;color:var(--dim);max-width:500px;line-height:1.6}.controls{display:flex;gap:7px;flex-wrap:wrap}
-@media(max-width:600px){header{gap:8px}h1{flex-basis:100%;order:-1}main{padding:12px 7px}}
-</style></head><body>
-<header><a class="back" href="index.html">← TaleVerse</a><h1 id="title">Loading…</h1><div class="controls"><button onclick="jump('top')">Top ↑</button><button onclick="jump('bottom')">Bottom ↓</button><button id="smaller">A−</button><button id="larger">A+</button><a class="btn" id="dl" download>Download</a></div></header>
+:root{--bg:#02030a;--panel:#0b1022;--ink:#e6eeff;--dim:#8fa3cf;--glow:#9cc3ff}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid #1b2547;flex-wrap:wrap}
+a,button{color:var(--ink);text-decoration:none}
+.back{color:var(--dim)}.back:hover{color:#fff;text-shadow:0 0 10px var(--glow)}
+h1{font-size:1.05rem;margin:0;letter-spacing:.06em;flex:1;min-width:120px}
+button,.btn{background:#121a38;border:1px solid #27345f;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--glow);box-shadow:0 0 12px #9cc3ff55}
+button:disabled{opacity:.4;cursor:default;box-shadow:none}
+input{width:56px;background:#0a0f22;color:var(--ink);border:1px solid #27345f;border-radius:6px;padding:6px;text-align:center;font:inherit}
+main{flex:1;overflow:auto;display:flex;justify-content:center;padding:18px 8px}
+canvas{max-width:100%;height:auto;box-shadow:0 0 40px #4a6bd433;background:#fff}
+#msg{margin:auto;text-align:center;color:var(--dim);max-width:420px;line-height:1.6}
+#msg img{max-width:260px;width:60%;border-radius:12px;margin-bottom:14px;box-shadow:0 0 30px #9cc3ff44}
+.pg{color:var(--dim)}
+</style></head>
+<body>
+<header>
+  <a class="back" href="index.html">← TaleVerse</a>
+  <h1 id="title">Loading…</h1>
+  <button id="prev" disabled>‹</button>
+  <span class="pg"><input id="num" type="number" min="1" value="1"> / <span id="total">–</span></span>
+  <button id="next" disabled>›</button>
+  <button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button>
+  <a class="btn" id="dl" download>Download</a>
+</header>
 <main id="main"><div id="msg">Opening the story…</div></main>
-<script src="stories.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="stories.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
-const $=id=>document.getElementById(id),id=new URLSearchParams(location.search).get('story');
-const story=TALEVERSE.stories.find(s=>s.id===id)||TALEVERSE.stories[0];document.title=story.title+' · TaleVerse';$('title').textContent=story.title;$('dl').href=story.file;
-function jump(where){const m=$('main');m.scrollTo({top:where==='top'?0:m.scrollHeight,behavior:'smooth'});}
-let size=17;$('smaller').onclick=()=>{size=Math.max(12,size-1);const e=$('odtContent');if(e)e.style.fontSize=size+'px'};$('larger').onclick=()=>{size=Math.min(28,size+1);const e=$('odtContent');if(e)e.style.fontSize=size+'px'};
-function fail(msg){$('main').innerHTML='<div id="msg"></div>';$('msg').textContent=msg;}
-async function loadPdf(){try{if(!window.pdfjsLib)throw Error('PDF reader library did not load. Check your internet connection and refresh.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const doc=await pdfjsLib.getDocument(story.file).promise;const wrap=document.createElement('div');wrap.id='pdfPages';$('main').replaceChildren(wrap);for(let n=1;n<=doc.numPages;n++){const p=await doc.getPage(n),base=p.getViewport({scale:1}),scale=Math.min(($('main').clientWidth-24)/base.width,1.6),vp=p.getViewport({scale:scale*(devicePixelRatio||1)}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=(vp.width/(devicePixelRatio||1))+'px';c.style.height=(vp.height/(devicePixelRatio||1))+'px';await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;wrap.appendChild(c);}}catch(e){fail('Could not open the PDF: '+e.message)}}
-async function loadOdt(){try{if(!window.JSZip)throw Error('ODT reader library did not load. Check your internet connection and refresh.');const bytes=await fetch(story.file).then(r=>{if(!r.ok)throw Error('File not found: '+story.file);return r.arrayBuffer()});const zip=await JSZip.loadAsync(bytes),f=zip.file('content.xml');if(!f)throw Error('This ODT has no content.xml file.');const xml=new DOMParser().parseFromString(await f.async('text'),'application/xml');if(xml.querySelector('parsererror'))throw Error('Could not parse the ODT document.');const office='urn:oasis:names:tc:opendocument:xmlns:office:1.0',textns='urn:oasis:names:tc:opendocument:xmlns:text:1.0',body=xml.getElementsByTagNameNS(office,'text')[0];if(!body)throw Error('No readable document body was found.');const article=document.createElement('article');article.id='odtContent';function convert(n){if(n.nodeType===Node.TEXT_NODE)return document.createTextNode(n.nodeValue);if(n.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();const name=n.localName;if(name==='p'||name==='h'){const level=Math.max(1,Math.min(3,Number(n.getAttributeNS(textns,'outline-level'))||1)),el=document.createElement(name==='h'?'h'+level:'p');for(const c of n.childNodes)el.appendChild(convert(c));return el;}if(name==='s')return document.createTextNode(' '.repeat(Math.max(1,Number(n.getAttributeNS(textns,'c'))||1)));if(name==='tab')return document.createTextNode('\t');if(name==='line-break')return document.createElement('br');const frag=document.createDocumentFragment();for(const c of n.childNodes)frag.appendChild(convert(c));return frag;}for(const c of body.childNodes){const node=convert(c);if(node.nodeType===Node.ELEMENT_NODE||node.textContent.trim())article.appendChild(node);}$('main').replaceChildren(article);}catch(e){fail('Could not open the ODT: '+e.message)}}
-if(story.status!=='ready')fail('This story is not available yet.');else if(story.format==='pdf')loadPdf();else if(story.format==='odt')loadOdt();else fail('Unsupported document format.');
+const $ = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("story");
+const story = TALEVERSE.stories.find(s => s.id === id) || TALEVERSE.stories[0];
+document.title = story.title + " · TaleVerse"; $("title").textContent = story.title; $("dl").href = story.pdf;
+const key = "taleverse:page:" + story.id;
+let pdf, page = 1, zoom = 1, busy = false, pending = null;
+
+function showMsg(html) { $("main").innerHTML = '<div id="msg">' + html + '</div>'; }
+function comingSoon() {
+  showMsg((story.cover ? '<img src="' + story.cover + '" alt="">' : '') +
+    '<h2>' + story.title + '</h2><p>' + (story.tagline || '') + '</p><p>This story is still being planned. Check back soon.</p>');
+  ["prev","next","zin","zout","dl"].forEach(i => $(i).style.display = "none"); $("num").parentElement.style.display = "none";
+}
+async function render(n) {
+  if (busy) { pending = n; return; } busy = true;
+  page = Math.max(1, Math.min(pdf.numPages, n)); $("num").value = page;
+  const p = await pdf.getPage(page), vp0 = p.getViewport({ scale: 1 });
+  const fit = Math.min(($("main").clientWidth - 16) / vp0.width, 1.6);
+  const scale = fit * zoom, dpr = window.devicePixelRatio || 1, vp = p.getViewport({ scale: scale * dpr });
+  const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+  c.style.width = vp.width / dpr + "px"; c.style.height = vp.height / dpr + "px";
+  await p.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  $("main").replaceChildren(c); $("main").scrollTop = 0;
+  $("prev").disabled = page <= 1; $("next").disabled = page >= pdf.numPages;
+  try { localStorage.setItem(key, page); } catch (e) {}
+  busy = false; if (pending) { const q = pending; pending = null; render(q); }
+}
+async function init() {
+  if (story.status === "planning") return comingSoon();
+  try {
+    if (typeof pdfjsLib === "undefined") throw new Error("The PDF engine (pdf.js from cdnjs) did not load. Check your connection or ad-blocker.");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    pdf = await pdfjsLib.getDocument(story.pdf).promise;
+    $("total").textContent = pdf.numPages; $("num").max = pdf.numPages;
+    let start = 1; try { start = +localStorage.getItem(key) || 1; } catch (e) {}
+    render(start);
+  } catch (e) {
+    console.error(e);
+    const why = location.protocol === "file:"
+      ? "This page was opened straight from a folder. The reader needs the site to be on a web host (or a local server)."
+      : (e && e.message ? e.message : "Unknown error.");
+    $("main").innerHTML = '<div style="width:100%;max-width:900px;display:flex;flex-direction:column;gap:10px">' +
+      '<div style="color:var(--dim);font-size:.9rem">Reader unavailable: ' + why + ' Showing your browser\u2019s built-in viewer instead.</div>' +
+      '<iframe src="' + story.pdf + '" style="flex:1;min-height:75vh;width:100%;border:0;background:#fff"></iframe>' +
+      '<a class="btn" style="text-align:center" href="' + story.pdf + '">Open the PDF in a new tab</a></div>';
+    ["prev","next","zin","zout"].forEach(i => $(i).style.display = "none");
+    $("num").parentElement.style.display = "none";
+  }
+}
+$("prev").onclick = () => render(page - 1); $("next").onclick = () => render(page + 1);
+$("num").onchange = () => render(+$("num").value || 1);
+$("zin").onclick = () => { zoom = Math.min(zoom * 1.2, 3); render(page); };
+$("zout").onclick = () => { zoom = Math.max(zoom / 1.2, .5); render(page); };
+addEventListener("keydown", e => { if (!pdf || e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); render(page + 1); }
+  if (e.key === "ArrowLeft") render(page - 1); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => pdf && render(page), 200); });
+init();
 </script></body></html>
