@@ -43,6 +43,37 @@
   #lib .close { display: block; margin: 16px auto 0; background: #121a38; color: var(--star); border: 1px solid #27345f; border-radius: 999px; padding: 8px 22px;
                 font: inherit; letter-spacing: .1em; cursor: pointer; }
   #lib .close:hover { border-color: var(--glow); box-shadow: 0 0 14px #9cc3ff55; }
+
+  button.story { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+
+  /* ---- the floating story reader ---- */
+  #reader { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 12px; pointer-events: none;
+            opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+  #reader.open { opacity: 1; visibility: visible; transition: opacity .8s .1s, visibility 0s; }
+  #reader .rtilt { will-change: transform; }
+  #reader .rfloat { animation: floaty 7s ease-in-out infinite; }
+  @keyframes floaty { 0%, 100% { transform: translateY(-7px); } 50% { transform: translateY(9px); } }
+  .rpanel { pointer-events: auto; width: min(760px, 92vw); height: min(86vh, 900px); display: flex; flex-direction: column; overflow: hidden;
+            background: rgba(7, 11, 28, .8); backdrop-filter: blur(7px); border: 1px solid #2c3b70; border-radius: 16px;
+            box-shadow: 0 0 40px #4a6bd466, 0 0 120px #4a6bd433, inset 0 0 40px #0d1636; transform: scale(.94); transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+  #reader.open .rpanel { transform: scale(1); }
+  .rpanel header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #1b2547; flex-wrap: wrap; }
+  .rpanel header b { font-weight: 400; letter-spacing: .1em; font-size: 1.05rem; text-shadow: 0 0 12px var(--glow); flex: 1 1 140px; min-width: 0; }
+  .rpanel .ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .rpanel .ctl button, .rpanel .ctl a { background: #121a38; color: var(--star); border: 1px solid #27345f; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: .9rem;
+            cursor: pointer; text-decoration: none; line-height: 1.4; }
+  .rpanel .ctl button:hover, .rpanel .ctl a:hover { border-color: var(--glow); box-shadow: 0 0 10px #9cc3ff55; }
+  .rpanel .ctl button:disabled { opacity: .35; cursor: default; box-shadow: none; border-color: #27345f; }
+  .rpanel .ctl input { width: 46px; background: #0a0f22; color: var(--star); border: 1px solid #27345f; border-radius: 8px; padding: 4px; font: inherit; font-size: .9rem; text-align: center; }
+  .rpanel .ctl .of { color: #9fb2e0; font-size: .9rem; }
+  .rpanel.plain .ctl .pg-only { display: none; }
+  #rMain { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; align-items: center; }
+  #rMain canvas.pg { display: block; margin: 0 auto; box-shadow: 0 6px 30px #000a; border-radius: 3px; background: #fff; flex: none; }
+  #rMain.night canvas.pg { filter: invert(.9) hue-rotate(180deg); }
+  #rMain iframe { width: 100%; flex: 1; border: 0; background: #fff; border-radius: 6px; min-height: 60vh; }
+  #rMain .msg { margin: auto; text-align: center; color: #aebde6; letter-spacing: .08em; line-height: 1.7; max-width: 420px; }
+  #rMain .msg img { width: 120px; border-radius: 10px; margin-bottom: 14px; box-shadow: 0 0 30px #4a6bd466; }
+  #rMain .msg h3 { margin: 0 0 6px; font-weight: 400; letter-spacing: .12em; color: #fff; text-shadow: 0 0 12px var(--glow); }
 </style>
 </head>
 <body>
@@ -64,6 +95,26 @@
   </div>
 </div>
 
+<div id="reader" aria-hidden="true">
+  <div class="rtilt"><div class="rfloat">
+    <div class="rpanel" role="dialog" aria-label="Story reader">
+      <header>
+        <b id="rTitle"></b>
+        <div class="ctl">
+          <span class="pg-only"><button id="rPrev" aria-label="Previous page">&lsaquo;</button>
+            <input id="rNum" type="number" min="1" value="1" aria-label="Page number"> <span class="of">/ <span id="rTotal">&ndash;</span></span>
+            <button id="rNext" aria-label="Next page">&rsaquo;</button></span>
+          <span class="pg-only"><button id="rOut" aria-label="Zoom out">&minus;</button><button id="rIn" aria-label="Zoom in">+</button>
+            <button id="rNight" aria-label="Night mode" title="Night mode">&#9790;</button></span>
+          <a id="rDl" href="#" download>PDF</a>
+          <button id="rClose" aria-label="Back to the stars">&#10005;</button>
+        </div>
+      </header>
+      <div id="rMain"></div>
+    </div>
+  </div></div>
+</div>
+
 <script src="stories.js"></script>
 <script>
 "use strict";
@@ -76,13 +127,13 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ================= canvas / camera =================
-let W, H, dpr, CX, CY, F;
+let W, H, dpr, CX, CY, F, F0, fovMul = 1;
 const FOVY = 70 * Math.PI / 180;
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   CX = W / 2; CY = H / 2;
-  F = 0.5 * Math.min(H, W * .62) / Math.tan(FOVY / 2);      // focal length in px
+  F0 = 0.5 * Math.min(H, W * .62) / Math.tan(FOVY / 2); F = F0 * fovMul;      // focal length in px
 }
 addEventListener("resize", resize); resize();
 
@@ -323,24 +374,25 @@ function makeObj(id, label, type, sh, pl, grow) {
     tw: stars.map(() => ({ p: rnd(0, 6.28), s: rnd(.8, 2.2) })), tint: stars.map(s => s.r > 2.4 ? 0 : pickTint()) }, pl);
 }
 const OBJS = [
-  makeObj("bear", "Yan Gone Wrong.", "const", bear(), null, .32),
-  makeObj("moon", "So Secretive", "const", mask(), null, .32),
-  makeObj("planet", "Mansion Lore", "const", guard(), null, .32),
-  makeObj("book", "The Library", "book", book(), null, .25)
+  makeObj("bear", "Yan Gone Wrong.", "const", bear(), null, .5),
+  makeObj("moon", "So Secretive", "const", mask(), null, .5),
+  makeObj("planet", "Mansion Lore", "const", guard(), null, .5),
+  makeObj("book", "The Library", "book", book(), null, .4)
 ];
 // where everything lives around you (yaw, pitch, distance, angular width in degrees) -- tweak freely
-Object.assign(OBJS[0], planeAt(300, 38, 20, 125, 22));       // bear: ahead, up to the right
-Object.assign(OBJS[1], planeAt(260, -62, 10, 100, 26));      // mask: to the left
-Object.assign(OBJS[2], planeAt(340, 150, 16, 140, 28));      // sword guard: behind you
-Object.assign(OBJS[3], { c: [0, -70, 0], r: [1, 0, 0], u: [0, 0, 1], s: 32 / 220 });   // book: on the floor, straight down
-// optional links: set e.g. OBJS[1].href = "reader.html?story=yan-gone-wrong" to make a constellation open something
-for (const o of OBJS) o.href = null;
+Object.assign(OBJS[0], planeAt(300, 38, 20, 125, 11));       // bear: ahead, up to the right
+Object.assign(OBJS[1], planeAt(260, -62, 10, 100, 13));      // mask: to the left
+Object.assign(OBJS[2], planeAt(340, 150, 16, 140, 14));      // sword guard: behind you
+Object.assign(OBJS[3], { c: [0, -70, 0], r: [1, 0, 0], u: [0, 0, 1], s: 16 / 220 });   // book: on the floor, straight down
+// which story each constellation opens (ids come from stories.js)
+OBJS[0].story = "yan-gone-wrong"; OBJS[1].story = "so-secretive"; OBJS[2].story = "mansion-lore";
 
 // ================= input: pointer lock, Alt, drag fallback =================
 const canLock = !!cv.requestPointerLock && matchMedia("(pointer: fine)").matches;
 let locked = false, altHeld = false, libOpen = false, dragMode = !canLock, fromClick = false;
 const mouse = { x: CX, y: CY };
 let down = null, hovered = null, aim = 0;
+let mode = "sky";                                            // sky -> warp -> reader -> back -> sky
 
 function lock() {
   if (!canLock || locked) return;
@@ -348,8 +400,8 @@ function lock() {
   catch (e) { try { cv.requestPointerLock(); } catch (_) {} }
 }
 function updateUI() {
-  enterEl.classList.toggle("hide", !(canLock && !dragMode && !locked && !altHeld && !libOpen));
-  hintEl.textContent = libOpen ? "" : locked ? "Hold Alt to free your cursor" : altHeld ? "Release Alt to look around" : dragMode ? "Drag to look around \u00b7 look down for the book" : "";
+  enterEl.classList.toggle("hide", !(canLock && !dragMode && !locked && !altHeld && !libOpen && mode === "sky"));
+  hintEl.textContent = mode === "reader" ? "Press Esc to float back to the stars" : mode !== "sky" || libOpen ? "" : locked ? "Hold Alt to free your cursor" : altHeld ? "Release Alt to look around" : dragMode ? "Drag to look around \u00b7 look down for the book" : "";
 }
 document.addEventListener("pointerlockchange", () => {
   locked = document.pointerLockElement === cv;
@@ -363,18 +415,20 @@ document.addEventListener("pointerlockerror", () => {
 enterEl.addEventListener("click", () => { fromClick = true; lock(); });
 
 addEventListener("keydown", e => {
+  if (mode !== "sky") { readerKey(e); return; }
   if (e.key === "Alt") { e.preventDefault(); if (!altHeld) { altHeld = true; if (locked) document.exitPointerLock(); updateUI(); } }
   else if (e.key === "Escape" && libOpen) closeLib();
   else if (e.key === "ArrowLeft") tYaw -= .06; else if (e.key === "ArrowRight") tYaw += .06;
   else if (e.key === "ArrowUp") tPitch = clamp(tPitch + .06, -PMAX, PMAX); else if (e.key === "ArrowDown") tPitch = clamp(tPitch - .06, -PMAX, PMAX);
 });
 addEventListener("keyup", e => {
-  if (e.key === "Alt") { e.preventDefault(); altHeld = false; if (!libOpen) { fromClick = false; lock(); } updateUI(); }
+  if (e.key === "Alt") { e.preventDefault(); altHeld = false; if (!libOpen && mode === "sky") { fromClick = false; lock(); } updateUI(); }
 });
 addEventListener("blur", () => { if (altHeld) { altHeld = false; updateUI(); } });
 
 addEventListener("mousemove", e => {
   if (libOpen) return;
+  if (mode !== "sky") { mouse.x = e.clientX; mouse.y = e.clientY; return; }
   if (locked) { tYaw += e.movementX * SENS; tPitch = clamp(tPitch - e.movementY * SENS, -PMAX, PMAX); return; }
   mouse.x = e.clientX; mouse.y = e.clientY;
   if (down) {
@@ -383,7 +437,7 @@ addEventListener("mousemove", e => {
   }
 });
 cv.addEventListener("pointerdown", e => {
-  if (libOpen) return;
+  if (libOpen || mode !== "sky") return;
   if (locked) { if (hovered) activate(hovered); return; }
   mouse.x = e.clientX; mouse.y = e.clientY; down = { dist: 0, moved: false, id: e.pointerId };
   if (e.pointerType === "touch") { down.tx = e.clientX; down.ty = e.clientY; }
@@ -396,7 +450,7 @@ cv.addEventListener("pointermove", e => {                    // touch dragging (
   if (down.dist > 8) { down.moved = true; tYaw -= dx * SENS * 1.1; tPitch = clamp(tPitch + dy * SENS * 1.1, -PMAX, PMAX); }
 });
 addEventListener("pointerup", () => {
-  if (down && !down.moved) { pickHover(mouse.x, mouse.y); if (hovered) activate(hovered); }
+  if (down && !down.moved && mode === "sky") { pickHover(mouse.x, mouse.y); if (hovered) activate(hovered); }
   down = null;
 });
 
@@ -404,7 +458,7 @@ addEventListener("pointerup", () => {
 function buildShelf() {
   const T = window.TALEVERSE || { stories: [] }, shelf = $("shelf"); shelf.textContent = "";
   for (const s of T.stories) {
-    const a = document.createElement("a"); a.className = "story"; a.href = "reader.html?story=" + encodeURIComponent(s.id);
+    const a = document.createElement("button"); a.className = "story"; a.type = "button"; a.onclick = () => { closeLib(true); openStory(s.id, null); };
     const art = s.cover ? Object.assign(document.createElement("img"), { src: s.cover, alt: "" }) : Object.assign(document.createElement("div"), { className: "ph", textContent: "\u2726" });
     const txt = document.createElement("div");
     txt.innerHTML = "<b></b><span></span><i></i>"; txt.children[0].textContent = s.title; txt.children[1].textContent = s.tagline || "";
@@ -417,14 +471,14 @@ function buildShelf() {
   }
 }
 function openLib() { buildShelf(); libOpen = true; libEl.classList.add("open"); if (locked) document.exitPointerLock(); updateUI(); }
-function closeLib() { libOpen = false; libEl.classList.remove("open"); fromClick = true; lock(); updateUI(); }
-$("libClose").addEventListener("click", closeLib);
+function closeLib(skipLock) { libOpen = false; libEl.classList.remove("open"); if (skipLock !== true) { fromClick = true; lock(); } updateUI(); }
+$("libClose").addEventListener("click", () => closeLib());
 libEl.addEventListener("click", e => { if (e.target === libEl) closeLib(); });
 
 function activate(o) {
   o.flash = 1;
   if (o.id === "book") openLib();
-  else if (o.href) location.href = o.href;
+  else if (o.story) openStory(o.story, o);
 }
 
 // ================= per-frame object math =================
@@ -448,7 +502,7 @@ function pickHover(x, y) {
   let best = null, bd = 1e9;
   for (const o of OBJS) {
     if (!o.hitOK) continue;
-    const h = o.hit, m = 6;
+    const h = o.hit, m = 16;
     if (x < h[0] - m || x > h[2] + m || y < h[1] - m || y > h[3] + m) continue;
     const d = Math.hypot(x - (h[0] + h[2]) / 2, y - (h[1] + h[3]) / 2);
     if (d < bd) { bd = d; best = o; }
@@ -462,7 +516,7 @@ function drawObj(o, t) {
   for (let i = 0; i < n; i++) {
     const s = o.stars[i], p = pts[i];
     toWorld(o, s.x, s.y, sc);
-    if (projPos(wx, wy, wz)) { p.x = px; p.y = py; p.r = Math.max(.7, s.r * o.s * (F / pz)); p.ok = true; } else p.ok = false;
+    if (projPos(wx, wy, wz)) { p.x = px; p.y = py; p.r = Math.max(.85, s.r * o.s * (F / pz)); p.ok = true; } else p.ok = false;
   }
   if (o.type === "title") {
     const mx = ptr.x, my = ptr.y;
@@ -482,7 +536,7 @@ function drawObj(o, t) {
   ctx.beginPath();
   for (const [i, j] of o.edges) {
     const a = pts[i], b = pts[j]; if (!a.ok || !b.ok) continue;
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ga = a.r * (1.6 + .6 * e) + 4, gb = b.r * (1.6 + .6 * e) + 4;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ga = a.r * (1.6 + .6 * e) + 2, gb = b.r * (1.6 + .6 * e) + 2;
     if (len <= ga + gb) continue;
     ctx.moveTo(a.x + dx / len * ga, a.y + dy / len * ga); ctx.lineTo(b.x - dx / len * gb, b.y - dy / len * gb);
   }
@@ -528,20 +582,171 @@ function drawShoot(t) {
   dot(hx, hy, 1.4, 1, 1.2, SPR[0][1]);
 }
 
+
+// ================= flying to a story + the floating reader =================
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const WP = [];                                               // star-tunnel particles used while flying
+for (let i = 0; i < 420; i++) { const a = rnd(0, 6.2832), r = rnd(5, 95); WP.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: rnd(3, 330), c: Math.random() < .2 ? "255,226,190" : "210,228,255" }); }
+const wp = { t0: 0, dur: 1.9, dir: [0, 0, 1], dist: 60, yaw0: 0, pitch0: 0, yawT: 0, pitchT: 0 };
+const warpOff = [0, 0, 0];
+let flashA = 0, streakAmp = 0, streakSign = 1, objVis = 1, baseYaw = 0, basePitch = 0, backT0 = 0;
+const rdr = { tilt: document.querySelector("#reader .rtilt"), tx: 0, ty: 0 };
+const rMain = $("rMain"), rPanel = document.querySelector(".rpanel"), rNum = $("rNum");
+const rs = { story: null, pdf: null, page: 1, total: 0, zoom: 1, busy: false, pending: 0, token: 0, night: false };
+try { if (localStorage.getItem("taleverse:night") === "1") rs.night = true; } catch (_) {}
+
+function openStory(id, o) {
+  if (mode !== "sky") return;
+  const T = window.TALEVERSE || { stories: [] }, story = T.stories.find(s => s.id === id); if (!story) return;
+  if (locked) document.exitPointerLock();
+  let d, dist;
+  if (o) { const l = Math.hypot(o.c[0], o.c[1], o.c[2]); d = [o.c[0] / l, o.c[1] / l, o.c[2] / l]; dist = l - 5; }
+  else { d = [sY * cP, sP, cY * cP]; dist = 70; }
+  wp.dir = d; wp.dist = dist; wp.yaw0 = yaw; wp.pitch0 = pitch;
+  wp.pitchT = clamp(Math.asin(d[1]), -PMAX, PMAX); wp.yawT = Math.atan2(d[0], d[2]);
+  wp.yawT += 6.2832 * Math.round((yaw - wp.yawT) / 6.2832);
+  wp.t0 = performance.now() / 1000; wp.dur = still ? .6 : 1.9;
+  mode = "warp"; hovered = null; prepareReader(story); updateUI();
+}
+function stepMode(t, dt) {
+  warpOff[0] = warpOff[1] = warpOff[2] = 0;
+  if (mode === "warp") {
+    const u = clamp((t - wp.t0) / wp.dur, 0, 1), k = smooth(0, .4, u);
+    yaw = tYaw = wp.yaw0 + (wp.yawT - wp.yaw0) * k; pitch = tPitch = wp.pitch0 + (wp.pitchT - wp.pitch0) * k;
+    const tr = wp.dist * Math.pow(u, 2.3);
+    warpOff[0] = wp.dir[0] * tr; warpOff[1] = wp.dir[1] * tr; warpOff[2] = wp.dir[2] * tr;
+    fovMul = 1 + .55 * u * u; streakAmp = smooth(.05, .5, u) * (.35 + 1.4 * u); streakSign = 1; flashA = smooth(.8, 1, u);
+    if (u >= 1) { mode = "reader"; objVis = 0; fovMul = 1; streakAmp = 0; baseYaw = wp.yawT; basePitch = wp.pitchT; showReader(); updateUI(); }
+  } else if (mode === "reader") {
+    flashA *= Math.pow(.03, dt);
+    tYaw = baseYaw + (mouse.x - CX) / W * .14; tPitch = clamp(basePitch - (mouse.y - CY) / H * .1, -PMAX, PMAX);   // the stars drift as you move
+    rdr.tx += ((-(mouse.y - CY) / H * 5) - rdr.tx) * .07; rdr.ty += (((mouse.x - CX) / W * 7) - rdr.ty) * .07;
+    rdr.tilt.style.transform = "perspective(1400px) rotateX(" + rdr.tx.toFixed(2) + "deg) rotateY(" + rdr.ty.toFixed(2) + "deg)";
+  } else if (mode === "back") {
+    const u = clamp((t - backT0) / .9, 0, 1);
+    streakAmp = Math.sin(u * Math.PI) * 1.2; streakSign = -1; flashA = smooth(.45, .95, u);
+    if (u >= 1) { mode = "sky"; objVis = 1; streakAmp = 0; streakSign = 1; updateUI(); }
+  } else { flashA *= Math.pow(.03, dt); streakAmp = 0; }
+  F = F0 * fovMul;
+}
+function drawStreaks(dt) {
+  if (streakAmp < .01) return;
+  const sp = (60 + 900 * streakAmp) * dt * streakSign;
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (const p of WP) {
+    p.z -= sp;
+    if (p.z < 3) p.z = rnd(250, 330); else if (p.z > 330) p.z = rnd(3, 30);
+    const zp = clamp(p.z + sp * 3.2, 2, 420), near = 1 - p.z / 330;
+    const x1 = CX + p.x / p.z * F, y1 = CY - p.y / p.z * F, x0 = CX + p.x / zp * F, y0 = CY - p.y / zp * F;
+    ctx.strokeStyle = "rgba(" + p.c + "," + Math.min(1, near * streakAmp * 1.3 + .08).toFixed(2) + ")"; ctx.lineWidth = .6 + near * 1.8;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+}
+function drawFlash() {
+  if (flashA < .01) return;
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  const g = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.hypot(W, H) / 2);
+  g.addColorStop(0, "rgba(238,245,255," + flashA.toFixed(3) + ")"); g.addColorStop(1, "rgba(140,175,255," + (flashA * .92).toFixed(3) + ")");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+// ---- pdf.js (local copy first, CDN as a fallback) ----
+let pdfjsP = null;
+function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => rej(new Error("load " + src)); document.head.append(el); }); }
+function loadPdfjs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfjsP) return pdfjsP;
+  const CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  const tries = [["lib/pdf.min.js", "lib/pdf.worker.min.js"], [CDN + "pdf.min.js", CDN + "pdf.worker.min.js"]];
+  pdfjsP = (async () => {
+    for (const [src, worker] of tries) { try { await loadScript(src); window.pdfjsLib.GlobalWorkerOptions.workerSrc = worker; return window.pdfjsLib; } catch (_) {} }
+    pdfjsP = null; throw new Error("pdf.js did not load");
+  })();
+  return pdfjsP;
+}
+
+function rMsg(html) { rMain.textContent = ""; const d = document.createElement("div"); d.className = "msg"; d.append(html); rMain.append(d); return d; }
+function prepareReader(story) {
+  rs.story = story; rs.pdf = null; rs.total = 0; rs.zoom = 1; rs.busy = false; rs.pending = 0; const token = ++rs.token;
+  $("rTitle").textContent = story.title; $("rTotal").textContent = "\u2013"; rNum.value = 1; rPanel.classList.remove("plain");
+  $("rDl").href = story.pdf || "#"; $("rDl").style.display = story.pdf && story.status !== "planning" ? "" : "none";
+  rMain.classList.toggle("night", rs.night); updateReaderButtons();
+  if (story.status === "planning" || !story.pdf) {                                        // not written yet: show a little card
+    rPanel.classList.add("plain"); const box = document.createElement("div");
+    if (story.cover) { const im = document.createElement("img"); im.src = story.cover; im.alt = ""; box.append(im); }
+    const h = document.createElement("h3"); h.textContent = story.title; const p = document.createElement("div");
+    p.textContent = (story.tagline ? story.tagline + " " : "") + "This one is still drifting in the planning stars. Check back soon."; box.append(h, p); rMsg(box); return;
+  }
+  rMsg(document.createTextNode("Opening the story\u2026"));
+  loadPdfjs().then(lib => lib.getDocument(story.pdf).promise).then(pdf => {
+    if (token !== rs.token) return;
+    rs.pdf = pdf; rs.total = pdf.numPages; $("rTotal").textContent = rs.total; rNum.max = rs.total;
+    let start = 1; try { start = parseInt(localStorage.getItem("taleverse:page:" + story.id)) || 1; } catch (_) {}
+    renderPage(clamp(start, 1, rs.total));
+  }).catch(() => { if (token === rs.token) fallbackFrame(story); });
+}
+function fallbackFrame(story) {                                                          // pdf.js not usable here (e.g. opened from disk): use the browser's own viewer
+  rPanel.classList.add("plain"); rMain.textContent = "";
+  const f = document.createElement("iframe"); f.src = story.pdf; f.title = story.title; rMain.append(f);
+}
+function updateReaderButtons() { $("rPrev").disabled = rs.page <= 1; $("rNext").disabled = !rs.total || rs.page >= rs.total; }
+function renderPage(n) {
+  if (!rs.pdf) return;
+  if (rs.busy) { rs.pending = n; return; }
+  rs.busy = true; n = clamp(n, 1, rs.total); rs.page = n; rNum.value = n; updateReaderButtons();
+  try { localStorage.setItem("taleverse:page:" + rs.story.id, n); } catch (_) {}
+  const token = rs.token;
+  rs.pdf.getPage(n).then(page => {
+    const ratio = Math.min(devicePixelRatio || 1, 2), v1 = page.getViewport({ scale: 1 });
+    const scale = Math.max(260, rMain.clientWidth - 30) / v1.width * rs.zoom, vp = page.getViewport({ scale });
+    const c = document.createElement("canvas"); c.className = "pg"; c.width = Math.floor(vp.width * ratio); c.height = Math.floor(vp.height * ratio);
+    c.style.width = vp.width + "px"; c.style.height = vp.height + "px";
+    return page.render({ canvasContext: c.getContext("2d"), viewport: page.getViewport({ scale: scale * ratio }) }).promise.then(() => {
+      if (token !== rs.token) return; rMain.textContent = ""; rMain.append(c); rMain.scrollTop = 0;
+    });
+  }).catch(() => {}).then(() => { rs.busy = false; if (rs.pending) { const p = rs.pending; rs.pending = 0; renderPage(p); } });
+}
+function showReader() {
+  const el = $("reader"); el.classList.add("open"); el.setAttribute("aria-hidden", "false");
+  setTimeout(() => { try { $("rClose").focus({ preventScroll: true }); } catch (_) {} }, 50);
+}
+function closeReader(wantLock) {
+  if (mode !== "reader") return;
+  const el = $("reader"); el.classList.remove("open"); el.setAttribute("aria-hidden", "true");
+  rs.token++; mode = "back"; backT0 = performance.now() / 1000; rdr.tilt.style.transform = "";
+  if (wantLock) { fromClick = true; lock(); }
+  updateUI();
+}
+function readerKey(e) {
+  if (mode !== "reader") return;
+  if (e.key === "Escape") { closeReader(false); return; }
+  if (e.target === rNum) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") renderPage(rs.page + 1); else if (e.key === "ArrowLeft" || e.key === "PageUp") renderPage(rs.page - 1);
+}
+$("rClose").addEventListener("click", () => closeReader(true));
+$("rPrev").addEventListener("click", () => renderPage(rs.page - 1));
+$("rNext").addEventListener("click", () => renderPage(rs.page + 1));
+rNum.addEventListener("change", () => renderPage(parseInt(rNum.value) || 1));
+$("rIn").addEventListener("click", () => { rs.zoom = clamp(rs.zoom * 1.18, .6, 2.4); renderPage(rs.page); });
+$("rOut").addEventListener("click", () => { rs.zoom = clamp(rs.zoom / 1.18, .6, 2.4); renderPage(rs.page); });
+$("rNight").addEventListener("click", () => { rs.night = !rs.night; rMain.classList.toggle("night", rs.night); try { localStorage.setItem("taleverse:night", rs.night ? "1" : "0"); } catch (_) {} });
+addEventListener("resize", () => { if (mode === "reader" && rs.pdf) renderPage(rs.page); });
+
 // ================= main loop =================
 const ptr = { x: 0, y: 0 };
 let lastT = 0;
 function frame(now) {
   const t = now / 1000, dt = Math.min(.05, t - lastT || .016); lastT = t;
-  if (!locked && !down && !altHeld && !libOpen && !dragMode && !still) { tYaw += dt * .05; tPitch += (Math.sin(t * .15) * .06 + .1 - tPitch) * dt * .5; }   // slow drift while waiting
+  stepMode(t, dt);
+  if (mode === "sky" && !locked && !down && !altHeld && !libOpen && !dragMode && !still) { tYaw += dt * .05; tPitch += (Math.sin(t * .15) * .06 + .1 - tPitch) * dt * .5; }   // slow drift while waiting
   const k = 1 - Math.pow(.0005, dt);                          // smooth, frame-rate independent follow
   yaw += (tYaw - yaw) * k; pitch += (tPitch - pitch) * k;
   cY = Math.cos(yaw); sY = Math.sin(yaw); cP = Math.cos(pitch); sP = Math.sin(pitch);
-  const sw = still ? 0 : 1; camx = Math.sin(t * .21) * 3.5 * sw; camy = Math.sin(t * .17 + 1) * 1.8 * sw; camz = Math.cos(t * .13) * 3.5 * sw;
+  const sw = still ? 0 : 1; camx = Math.sin(t * .21) * 3.5 * sw + warpOff[0]; camy = Math.sin(t * .17 + 1) * 1.8 * sw + warpOff[1]; camz = Math.cos(t * .13) * 3.5 * sw + warpOff[2];
 
   ptr.x = locked ? CX : mouse.x; ptr.y = locked ? CY : mouse.y;
   for (const o of OBJS) measure(o);
-  if (libOpen) hovered = null; else pickHover(ptr.x, ptr.y);
+  if (libOpen || mode !== "sky") hovered = null; else pickHover(ptr.x, ptr.y);
   if (!locked) cv.style.cursor = hovered ? "pointer" : down && down.moved ? "grabbing" : "grab"; else cv.style.cursor = "none";
 
   const act = [];
@@ -585,9 +790,8 @@ function frame(now) {
   }
 
   drawShoot(t);
-  for (const o of OBJS) { drawObj(o, t); }
-  ctx.globalAlpha = 1;
-  for (const o of OBJS) drawLabel(o);
+  if (objVis > .5) { for (const o of OBJS) drawObj(o, t); ctx.globalAlpha = 1; for (const o of OBJS) drawLabel(o); }
+  drawStreaks(dt); ctx.globalAlpha = 1;
 
   // aiming reticle while the mouse is locked
   if (locked) {
@@ -595,11 +799,12 @@ function frame(now) {
     ctx.beginPath(); ctx.arc(CX, CY, 3 + 7 * aim, 0, 6.2832); ctx.stroke();
     ctx.beginPath(); ctx.arc(CX, CY, 1.1, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
   }
+  drawFlash();
   requestAnimationFrame(frame);
 }
 updateUI();
 requestAnimationFrame(frame);
-window.TV = { look(yd, pd) { tYaw = yaw = yd * Math.PI / 180; tPitch = pitch = clamp(pd * Math.PI / 180, -PMAX, PMAX); }, free() { dragMode = true; updateUI(); }, state: () => ({ locked, dragMode, hovered: hovered && hovered.id }) };
+window.TV = { look(yd, pd) { tYaw = yaw = yd * Math.PI / 180; tPitch = pitch = clamp(pd * Math.PI / 180, -PMAX, PMAX); }, free() { dragMode = true; updateUI(); }, open(id) { openStory(id, OBJS.find(o => o.story === id) || null); }, state: () => ({ locked, dragMode, mode, hovered: hovered && hovered.id }) };
 </script>
 </body>
 </html>
